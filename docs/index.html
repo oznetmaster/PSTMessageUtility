@@ -34,11 +34,13 @@
     <p>Use an x64 Windows PC. The package includes helpers for 32-bit and 64-bit Outlook. It requires the <strong>x64 .NET 10 Desktop Runtime</strong> and <strong>.NET Framework 4.8 or later</strong>.</p>
     <ol>
       <li>Download the Windows ZIP from the project's GitHub Releases page. Extract the entire ZIP into a permanent folder under your user account. The installer registers that location.</li>
-      <li>Close classic Outlook. Double-click <strong>Install.cmd</strong> as the Windows user who runs Outlook. Registration is per user and does not require administrator privileges.</li>
+      <li>Close classic Outlook. Double-click <strong>Install.cmd</strong> as the Windows user who runs Outlook. Setup downloads any missing runtimes from Microsoft and may ask for administrator approval for the runtime installation. If setup asks for a Windows restart, restart and run <strong>Install.cmd</strong> again. Add-in registration is per user.</li>
       <li>Reopen classic Outlook, select a folder in an attached PST, then open <strong>PST Utilities</strong>. Start with <strong>Find Duplicates</strong>.</li>
     </ol>
-    <p>Install the prerequisites from Microsoft. <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0">.NET 10 Desktop Runtime</a> · <a href="https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48">.NET Framework 4.8</a></p>
+    <p>For a manual or offline setup, get the prerequisites from Microsoft first. <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0">x64 .NET 10 Desktop Runtime</a> · <a href="https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48">.NET Framework 4.8</a></p>
     <p>To upgrade, close Outlook and PSTMessageUtility, extract the new ZIP into a new permanent folder, copy over your existing <code>safety.json</code> if you configured protected paths, then run the new <strong>Install.cmd</strong>. Keep the old folder if you need its local journals. To uninstall, close Outlook and run <strong>Uninstall.cmd</strong> from the registered folder. The script removes the current user's registration. The extracted files and journals can then be archived or removed manually.</p>
+    <h3>Run the duplicate finder standalone</h3>
+    <p>Add-in registration is optional for duplicate finding. Install the x64 .NET 10 Desktop Runtime from Microsoft if needed, open classic Outlook with your PST attached, and launch <code>PSTMessageUtility.exe</code> from the extracted ZIP. Select <strong>Connect to Outlook</strong>, then select your PST and folder. Launch with <code>--demo</code> to use sample data with Outlook closed.</p>
   </section>
   <section id="duplicates">
     <h2>Find and review duplicates</h2>

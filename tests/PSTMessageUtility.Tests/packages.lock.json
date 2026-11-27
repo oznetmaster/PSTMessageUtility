@@ -178,7 +178,7 @@
         "dependencies": {
           "MsgKit": "[3.0.6, )",
           "MsgReader": "[6.2.1, )",
-          "PSTMessageUtility.Core": "[1.0.0, )"
+          "PSTMessageUtility.Core": "[1.0.1, )"
         }
       }
     }

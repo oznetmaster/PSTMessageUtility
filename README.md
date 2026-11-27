@@ -6,16 +6,16 @@ PSTMessageUtility finds duplicate mail, helps you choose which copies to keep, a
 
 ## Install the Outlook add-in
 
-1. Use **classic Outlook** on an x64 Windows PC. The ZIP includes the helpers for both 32-bit and 64-bit Outlook. Install the **x64 .NET 10 Desktop Runtime** and **.NET Framework 4.8 or later**. [Download the Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) · [Download .NET Framework](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)
-2. Download [PSTMessageUtility-1.0.0-win-x64.zip](https://github.com/oznetmaster/PSTMessageUtility/releases/download/v1.0.0/PSTMessageUtility-1.0.0-win-x64.zip) and extract the entire ZIP to a permanent folder under your user account.
-3. Close Outlook, double-click **Install.cmd** in the extracted folder, and reopen classic Outlook. The script registers the add-in for your Windows user. Administrator privileges are unnecessary.
+1. Use **classic Outlook** on an x64 Windows PC. The ZIP includes the helpers for both 32-bit and 64-bit Outlook.
+2. Download the Windows ZIP from [GitHub Releases](https://github.com/oznetmaster/PSTMessageUtility/releases/latest) and extract it to a permanent folder under your user account.
+3. Close Outlook and double-click **Install.cmd**. Setup checks for the **x64 .NET 10 Desktop Runtime** and **.NET Framework 4.8 or later**. It downloads any missing prerequisite from Microsoft and may ask for administrator approval. If prompted to restart Windows, restart and run **Install.cmd** again. Reopen Outlook after setup registers the add-in.
 4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Select **Help** on the ribbon or in the utility for the full guide.
 
 If the ribbon is missing, check **File → Options → Add-ins → COM Add-ins → Go**. See the [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) for upgrade, uninstall and troubleshooting steps. [Microsoft's Outlook add-in documentation](https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings)
 
 ## Run the duplicate finder standalone
 
-1. Extract the release ZIP and install the **x64 .NET 10 Desktop Runtime**.
+1. Extract the release ZIP. If you need the runtime, install Microsoft’s [x64 .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 2. Open classic Outlook for Windows with your PST attached.
 3. Run `PSTMessageUtility.exe` from the extracted folder, select **Connect to Outlook**, and choose the PST and folder to scan. Add-in registration is optional for this workflow.
 

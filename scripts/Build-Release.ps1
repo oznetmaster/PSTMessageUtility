@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $archive) { throw "The target ZIP already exists at $
 & (Join-Path $root 'build.ps1') -OutputDirectory $staging -MapiHeadersPath $MapiHeadersPath
 $required = @('PSTMessageUtility.exe', 'PSTMessageUtility.OutlookLauncher.dll',
     'PSTMessageUtility.Mapi.x86.exe', 'PSTMessageUtility.Mapi.x64.exe',
-    'Help.html', 'safety.json', 'Install.cmd', 'Uninstall.cmd', 'Set-OutlookLauncher.ps1', 'LICENSE')
+    'Help.html', 'safety.json', 'Install.cmd', 'Install.ps1', 'Uninstall.cmd', 'Set-OutlookLauncher.ps1', 'LICENSE')
 foreach ($file in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $desktop $file) -PathType Leaf)) { throw "Missing release file $file." }
 }

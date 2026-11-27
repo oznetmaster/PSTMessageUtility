@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Install.cmd checks for the required Microsoft runtimes and installs missing prerequisites before registering the Outlook add-in.
+
 ## 1.0.0
 
 - Added a current-user Outlook installation and removal flow, packaged offline help, and a guide ready to serve via GitHub Pages.

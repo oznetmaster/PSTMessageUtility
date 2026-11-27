@@ -3,8 +3,10 @@
 
 @echo off
 setlocal
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Set-OutlookLauncher.ps1"
+set "setupPowerShell=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "setupPowerShell=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+"%setupPowerShell%" -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Install.ps1"
 set "registrationResult=%ERRORLEVEL%"
-if not "%registrationResult%"=="0" echo Installation failed. See the message above and the help guide.
+if not "%registrationResult%"=="0" if not "%registrationResult%"=="3010" echo Installation failed. See the message above and the help guide.
 pause
 exit /b %registrationResult%
