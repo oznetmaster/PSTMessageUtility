@@ -1,0 +1,17 @@
+# Changelog
+
+## 1.0.0
+
+- Added a current-user Outlook installation and removal flow, packaged offline help, and a guide ready to serve via GitHub Pages.
+- Added bulk move and copy for direct contents of folders in the same PST, with counts, previews and operation records.
+- Added recoverable and Shift-triggered permanent emptying of a folder's items and subfolders, while retaining the selected folder.
+- Added Extended MAPI batching for verified duplicate moves and progress reporting.
+- Improved mail folder filtering, source-folder visibility, destination previews and folder hierarchy handling for Inbox cleanup.
+- Fixed permanent subfolder deletion on the Outlook PST provider.
+- Made per-PST write protection opt-in by full path. Duplicate scans start read-only.
+
+## 0.1.x (local builds)
+
+- Added duplicate matching and review, read-only scanning, same-PST moves and keeper selection.
+- Added expandable HTML reports, recursive folder scans and comparisons across a PST.
+- Added the **PST Utilities** ribbon and a workflow for moving Inbox copies with verified matches in other folders.

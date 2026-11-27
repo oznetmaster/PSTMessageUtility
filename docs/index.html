@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Copyright © 2026 Neil Colvin.
+     Licensed under the MIT License. See LICENSE file in the project root for full license information. -->
+
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSTMessageUtility Help</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.05rem/1.65 system-ui, sans-serif; margin: 0; }
+  header { background: #142f3b; color: white; }
+  header div, main { max-width: 48rem; margin: auto; padding: 1rem 1.5rem; }
+  h1 { margin: .2em 0; font-size: 2rem; }
+  h2 { line-height: 1.25; margin-top: 1.6em; }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; }
+  nav a { color: #d5eef1; }
+  code { overflow-wrap: anywhere; }
+  .note { border-inline-start: .25rem solid #368c86; padding-inline-start: 1rem; }
+  footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #859398; font-size: .9rem; }
+</style>
+<header><div>
+  <h1>PSTMessageUtility Help</h1>
+  <p><strong>Classic Outlook for Windows only.</strong> New Outlook lacks COM add-in support.</p>
+  <nav aria-label="Guide sections">
+    <a href="#install">Install</a><a href="#duplicates">Find duplicates</a>
+    <a href="#folders">Folder commands</a><a href="#reports">Reports and journals</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+  </nav>
+</div></header>
+<main>
+  <section id="install">
+    <h2>Install in classic Outlook</h2>
+    <p>Use an x64 Windows PC. The package includes helpers for 32-bit and 64-bit Outlook. It requires the <strong>x64 .NET 10 Desktop Runtime</strong> and <strong>.NET Framework 4.8 or later</strong>.</p>
+    <ol>
+      <li>Download the Windows ZIP from the project's GitHub Releases page. Extract the entire ZIP into a permanent folder under your user account. The installer registers that location.</li>
+      <li>Close classic Outlook. Double-click <strong>Install.cmd</strong> as the Windows user who runs Outlook. Registration is per user and does not require administrator privileges.</li>
+      <li>Reopen classic Outlook, select a folder in an attached PST, then open <strong>PST Utilities</strong>. Start with <strong>Find Duplicates</strong>.</li>
+    </ol>
+    <p>Install the prerequisites from Microsoft. <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0">.NET 10 Desktop Runtime</a> · <a href="https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48">.NET Framework 4.8</a></p>
+    <p>To upgrade, close Outlook and PSTMessageUtility, extract the new ZIP into a new permanent folder, copy over your existing <code>safety.json</code> if you configured protected paths, then run the new <strong>Install.cmd</strong>. Keep the old folder if you need its local journals. To uninstall, close Outlook and run <strong>Uninstall.cmd</strong> from the registered folder. The script removes the current user's registration. The extracted files and journals can then be archived or removed manually.</p>
+  </section>
+  <section id="duplicates">
+    <h2>Find and review duplicates</h2>
+    <ol>
+      <li>Select the PST and a folder. Choose <strong>Scan folder</strong> to find duplicates within that folder. With <strong>Include subfolders</strong>, each folder is still compared independently.</li>
+      <li>Choose <strong>Compare across PST</strong> to check the PST as one set. Results distinguish <strong>Inbox only</strong>, <strong>Inbox + another folder</strong>, and <strong>Other folders</strong>.</li>
+      <li>Review the keeper, source folders, flags, categories and last action for each match. <strong>Keep selected copy</strong> changes the keeper for a within-folder group.</li>
+      <li>Choose an existing move destination in the same PST. The next scan excludes that destination and its descendants. Changing the destination updates the move preview, so scan again if you want the new exclusion applied to the results.</li>
+      <li>For a within-folder scan, use <strong>Select suggested copies</strong> or select copies individually. For a PST-wide comparison, use <strong>Select Inbox copies</strong> to select only Inbox copies with a verified matching copy in another eligible folder. To move extras from Inbox-only groups, scan the Inbox on its own.</li>
+      <li>Review the destination paths, tick <strong>Enable moving for this session</strong>, and confirm the move. With hierarchy enabled, within-folder cleanup mirrors the source folder and Inbox cleanup mirrors the filed match's folder beneath the destination.</li>
+    </ol>
+    <p>Subject, sender email address and plain message text always participate in matching. By default the utility also compares sent date and time, recipients, attachments and exact formatting. Sender name and full Internet headers are optional. Flags, categories, read state and recorded replies or forwards help you choose which copy to keep. Review any scan issues before moving.</p>
+    <p class="note">Scanning is read-only. To block utility writes to a particular PST, add its full path to <code>ProtectedPstPaths</code> in the installed <code>safety.json</code> and reopen the utility. Use doubled backslashes in JSON paths. The supplied list starts empty.</p>
+  </section>
+  <section id="folders">
+    <h2>Move, copy or empty a folder's contents</h2>
+    <ul>
+      <li><strong>Move Folder Contents</strong> and <strong>Copy Folder Contents</strong> transfer the selected folder's direct items to an existing folder in the same PST. Review the counts and confirm. The source folder and its subfolders remain in place. Copy adds every source item and can create duplicates.</li>
+      <li><strong>Empty Folder Contents</strong> previews direct items, nested items and subfolders. The normal action moves those contents to a recovery folder in the same PST's Deleted Items. The selected parent folder stays in place.</li>
+      <li>For permanent deletion, hold <strong>Shift</strong> while clicking <strong>Empty Folder Contents</strong> on the ribbon or the action button in the preview. Review the permanent-delete confirmation before proceeding. PSTMessageUtility has no undo for permanent deletion.</li>
+    </ul>
+  </section>
+  <section id="reports">
+    <h2>Reports and journals</h2>
+    <p><strong>Export report</strong> produces a local HTML review with expandable folders and duplicate groups. Technical JSON is also available. Reports show message metadata and proposed destinations.</p>
+    <p>The utility writes move journals and folder-operation inventories to <code>work\journals</code> beside the executable. If a write fails, check the source and destination or recovery folder and review the journal before retrying. Reports and journals can contain private message metadata and identifiers.</p>
+  </section>
+  <section id="troubleshooting">
+    <h2>Troubleshooting</h2>
+    <ul>
+      <li><strong>PST Utilities is missing.</strong> Fully exit and reopen classic Outlook. Under <strong>File → Options → Add-ins</strong>, choose <strong>COM Add-ins → Go</strong> and look for <strong>PST Message Utility</strong>. Also check <strong>File → Manage COM Add-ins</strong> for a disabled add-in. If the extracted folder moved, run <strong>Install.cmd</strong> in its new location.</li>
+      <li><strong>PowerShell refuses to run the installer.</strong> If Windows marked a trusted GitHub ZIP as downloaded, use the ZIP's <strong>Properties → Unblock</strong>, then extract it again. Managed computers may restrict scripts or add-ins through organization policy.</li>
+      <li><strong>No folders appear.</strong> Open a mail folder in an attached PST in classic Outlook. Run Outlook and the utility under the same user and privilege level. Use <strong>Include subfolders</strong> when starting from the PST root.</li>
+      <li><strong>Moving is disabled.</strong> Choose a same-PST destination, select eligible copies, and enable moving for the session. Check <code>safety.json</code> if the utility says the PST is protected. A cancelled or stale scan needs to be rerun.</li>
+    </ul>
+    <p><a href="https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings">Microsoft's guide to COM add-ins in classic Outlook</a></p>
+  </section>
+  <footer>Copyright © 2026 Neil Colvin. Licensed under the MIT License.</footer>
+</main>
+</html>

@@ -1,0 +1,7 @@
+<!-- Copyright © 2026 Neil Colvin.
+     Licensed under the MIT License. See LICENSE file in the project root for full license information. -->
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../PSTMessageUtility.Outlook/PSTMessageUtility.Outlook.csproj" /></ItemGroup>
+</Project>

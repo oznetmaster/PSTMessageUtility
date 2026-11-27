@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.vs/
+work/
+artifacts/
+*.user
+*.pst
+*.msg
+*.jsonl
+TestResults/
+/experiments/OfflineScan/

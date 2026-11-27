@@ -1,0 +1,49 @@
+PSTMessageUtility - third-party notices
+
+Libraries are included unmodified. Full MIT and Mozilla licence texts are under licenses/.
+
+MsgReader 6.2.1 - MIT
+Copyright (c) 2013-2026 Kees van Spelde
+https://github.com/Sicos1977/MSGReader/tree/4f8d779b8c23f3f3587cd9de703c255cce7ccdf2
+
+OpenMcdf 3.4.0 - Mozilla Public License 2.0
+Copyright (c) 2010-2026 Federico Blaseotto, Jeremy Powell
+Unmodified source: https://github.com/openmcdf/openmcdf/tree/687fae7286167035a2a1f2c7ab39720679a187a5
+https://www.nuget.org/packages/OpenMcdf/3.4.0
+
+UTF.Unknown 2.8.0 - Mozilla Public License 1.1
+Authors: Julian Verdurmen, Rustam Sayfutdinov, Rudi Pettazzi, Shy Shalom; original Mozilla charset-detection contributors.
+Unmodified source and original notices: https://github.com/CharsetDetector/UTF-unknown/tree/4654fbf0cdb47705e74a2c74bae20d486eb23fa8
+https://www.nuget.org/packages/UTF.Unknown/2.8.0
+
+RtfPipe 2.0.7677.4303 - MIT
+Copyright (c) 2018 Eric Domke
+https://github.com/erdomke/RtfPipe
+
+MsgKit 3.0.6 - MIT
+Copyright (c) 2015-2026 Magic-Sessions
+https://github.com/Sicos1977/MsgKit/tree/496322312a3aeeca30953296dfe7e71967b839d0
+
+MimeKit 4.18.1 - MIT
+Copyright (c) .NET Foundation and Contributors
+https://github.com/jstedfast/MimeKit
+
+BouncyCastle.Cryptography 2.7.0 - MIT
+Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc.
+https://github.com/bcgit/bc-csharp/tree/4007498b13582d90ee1eda5d9920c324428b98b3
+
+Microsoft.IO.RecyclableMemoryStream 4.0.1 - MIT
+Microsoft.Maui.Graphics 10.0.120 - MIT
+System.Security.Cryptography.Pkcs 10.0.14 - MIT
+Copyright (c) Microsoft Corporation. All rights reserved.
+https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream
+https://github.com/dotnet/Microsoft.Maui.Graphics
+https://github.com/dotnet/runtime
+
+Microsoft MAPI Stub Library headers - MIT (native build dependency)
+Copyright (c) 2018 Microsoft
+https://github.com/microsoft/MAPIStubLibrary/tree/65bbdf4190569d9b4dd1d143d25ba1959ec82d44
+
+Offline test-only packages (not published with the desktop app): NUnit 4.6.1, NUnit3TestAdapter 6.3.1, Microsoft.NET.Test.Sdk 18.9.0 and their test-runner dependencies.
+
+This notice does not replace the individual third-party licences or their source notices.

@@ -1,0 +1,21 @@
+<!-- Copyright © 2026 Neil Colvin.
+     Licensed under the MIT License. See LICENSE file in the project root for full license information. -->
+
+<Window x:Class="PSTMessageUtility.App.EmptyFolderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="Assets/PSTMessageUtility.ico" Width="650" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Background="#F2F5F8" Foreground="#132E39">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="Heading" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="ModeText" Margin="0,6,0,18" TextWrapping="Wrap"/>
+        <TextBlock x:Name="SourceText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="PstText" Margin="0,4,0,10" TextWrapping="Wrap" Foreground="#536777"/>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" MinHeight="50"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="PreviewButton" Content="Refresh preview" Click="Preview_Click" Padding="14,6"/>
+            <Button x:Name="EmptyButton" Click="Empty_Click" IsEnabled="False" Padding="14,6" Margin="8,0,0,0"/>
+            <Button x:Name="CloseButton" Content="Close" IsCancel="True" Padding="14,6" Margin="8,0,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

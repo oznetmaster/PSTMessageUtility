@@ -1,0 +1,89 @@
+<!-- Copyright © 2026 Neil Colvin.
+     Licensed under the MIT License. See LICENSE file in the project root for full license information. -->
+
+<Window x:Class="PSTMessageUtility.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:PSTMessageUtility.App" Title="PSTMessageUtility" Icon="Assets/PSTMessageUtility.ico" Width="1560" Height="920" MinWidth="1080" MinHeight="720" WindowStartupLocation="CenterScreen">
+  <Grid Background="#F5F7FA">
+    <Grid.RowDefinitions><RowDefinition Height="70"/><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+    <Border Background="#142F3B" Padding="24,12"><DockPanel>
+      <StackPanel><TextBlock Text="PSTMessageUtility" Foreground="White" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="LOCAL OUTLOOK TOOLS" Foreground="#A7C3CB" FontSize="10" Margin="1,3,0,0"/></StackPanel>
+      <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+        <Button Click="Help_Click" Padding="14,5" Margin="0,0,12,0" AutomationProperties.Name="Help">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE897;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock Text="Help" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Border Background="#254855" CornerRadius="12" Padding="12,5"><TextBlock x:Name="ModeBadge" Text="READ-ONLY SESSION" Foreground="#D8EEE9" FontSize="11" FontWeight="SemiBold"/></Border>
+      </StackPanel>
+    </DockPanel></Border>
+    <Grid Grid.Row="1" Margin="20,18,20,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border Background="White" BorderBrush="#D9E1E8" BorderThickness="1" CornerRadius="6" Padding="16">
+        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="SOURCE" FontWeight="SemiBold" Foreground="#647785" FontSize="11"/>
+          <Button x:Name="ConnectButton" Grid.Row="1" Content="Connect to Outlook" Click="Connect_Click" Margin="0,12,0,12" AutomationProperties.AutomationId="ConnectOutlook"/>
+          <ComboBox x:Name="StoreBox" Grid.Row="2" DisplayMemberPath="Name" SelectionChanged="Store_Changed" AutomationProperties.AutomationId="PstStore"/>
+          <TextBlock x:Name="StorePathText" Grid.Row="3" Foreground="#6C7D89" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,14"/>
+          <TreeView x:Name="FolderTree" Grid.Row="4" BorderThickness="0" SelectedItemChanged="Folder_Changed" AutomationProperties.AutomationId="SourceFolders">
+            <TreeView.Resources><HierarchicalDataTemplate DataType="{x:Type local:FolderNode}" ItemsSource="{Binding Children}"><TextBlock Text="{Binding Name}" ToolTip="{Binding Folder.Path}"/></HierarchicalDataTemplate></TreeView.Resources>
+            <TreeView.ItemContainerStyle><Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="True"/><Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/><Setter Property="Padding" Value="1,4"/></Style></TreeView.ItemContainerStyle>
+          </TreeView>
+          <CheckBox x:Name="RecursiveBox" Grid.Row="5" Content="Include subfolders" Checked="Settings_Changed" Unchecked="Settings_Changed" Margin="0,12,0,0"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+          <StackPanel><TextBlock Text="Duplicate messages" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="Compare messages within each folder. Review copies before moving." Foreground="#647785" Margin="0,5,0,0"/></StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button x:Name="ScanButton" Content="Scan folder" Click="Scan_Click" IsEnabled="False" Background="#176B65" Foreground="White" BorderBrush="#176B65" AutomationProperties.AutomationId="ScanFolder"/><Button x:Name="AcrossFoldersButton" Content="Compare across PST" Click="AcrossFolders_Click" IsEnabled="False" ToolTip="Find copies in different folders and review Inbox copies."/><Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" IsEnabled="False"/></StackPanel>
+        </DockPanel>
+        <Border Grid.Row="1" Background="White" BorderBrush="#D9E1E8" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,12">
+          <StackPanel><TextBlock Text="MATCHING RULES" FontSize="11" FontWeight="SemiBold" Foreground="#647785"/><TextBlock Text="Always compare subject, sender email and message text." Margin="0,5,0,5"/>
+            <WrapPanel><CheckBox x:Name="RecipientsBox" Content="Recipients" IsChecked="True" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="AttachmentsBox" Content="Attachments" IsChecked="True" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="SentBox" Content="Sent date/time" IsChecked="True" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="FormattingBox" Content="Exact formatting" IsChecked="True" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="SenderNameBox" Content="Sender name" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="HeadersBox" Content="Internet headers" Checked="Settings_Changed" Unchecked="Settings_Changed"/></WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="2" Background="#EDF5F3" BorderBrush="#CDDFD9" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,12">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="MOVE DESTINATION · SAME PST" FontSize="11" FontWeight="SemiBold" Foreground="#4B6B62"/><ComboBox x:Name="DestinationBox" DisplayMemberPath="Path" SelectionChanged="Destination_Changed" Margin="0,7,0,0" AutomationProperties.AutomationId="MoveDestination"/><CheckBox x:Name="PreserveFoldersBox" Content="Preserve original folder hierarchy below this destination" IsChecked="True" Checked="Routing_Changed" Unchecked="Routing_Changed" Margin="0,7,0,0"/><TextBlock x:Name="DestinationHint" Text="Optional destination. Its entire subtree is excluded from the scan." Foreground="#5E746D" FontSize="11" Margin="0,6,0,0"/></StackPanel><Button Grid.Column="1" Content="Clear" Click="ClearDestination_Click" VerticalAlignment="Center" Margin="10,0,0,0"/></Grid>
+        </Border>
+        <Grid Grid.Row="3" Margin="0,0,0,8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel><TextBlock x:Name="SummaryText" Text="Connect to Outlook and choose a source folder." FontWeight="SemiBold" VerticalAlignment="Center"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="SuggestButton" Content="Select suggested copies" Click="Suggest_Click" IsEnabled="False" Padding="10,5"/><Button x:Name="KeepButton" Content="Keep selected copy" Click="Keep_Click" IsEnabled="False" Padding="10,5"/><Button x:Name="ExportButton" Content="Export report" Click="Export_Click" IsEnabled="False" Padding="10,5"/></StackPanel></DockPanel>
+          <ProgressBar x:Name="ScanProgress" Grid.Row="1" Height="3" Margin="0,8,0,0" Foreground="#176B65" Visibility="Collapsed"/>
+        </Grid>
+        <DataGrid x:Name="ResultsGrid" Grid.Row="4" ItemsSource="{Binding Rows}" SelectionChanged="Result_Changed" AutomationProperties.AutomationId="DuplicateResults">
+          <DataGrid.RowStyle><Style TargetType="DataGridRow"><Style.Triggers><DataTrigger Binding="{Binding IsKeeper}" Value="True"><Setter Property="Background" Value="#EEF6F2"/></DataTrigger></Style.Triggers></Style></DataGrid.RowStyle>
+          <DataGrid.Columns>
+            <DataGridTemplateColumn x:Name="MoveColumn" Header="Move" Width="48"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+            <DataGridTextColumn Header="Group" Binding="{Binding GroupNumber}" Width="48" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="MatchScopeColumn" Header="Match scope" Binding="{Binding MatchScope}" Visibility="Collapsed" Width="137" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="RoleColumn" Header="Role" Binding="{Binding Role}" Width="60" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Subject" Binding="{Binding Message.Subject}" Width="2*" MinWidth="160" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Source folder" Binding="{Binding SourceFolderPath}" Width="200" IsReadOnly="True">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
+                  <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                  <Setter Property="ToolTip" Value="{Binding SourceFolderPath}"/>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Sent" Binding="{Binding SentDisplay}" Width="116" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Flag" Binding="{Binding Message.State.FlagDescription}" Width="82" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Categories" Binding="{Binding Message.State.CategoryDescription}" Width="100" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Last action" Binding="{Binding Message.State.LastAction}" Width="105" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Review" Binding="{Binding Review}" Width="115" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="DestinationColumn" Header="Move destination" Binding="{Binding DestinationDisplay}" Width="220" IsReadOnly="True"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <Expander Grid.Row="5" Header="Selected message details and scan issues" Margin="0,10,0,8"><TextBox x:Name="DetailsText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto" BorderBrush="#D9E1E8" Padding="10"/></Expander>
+        <Border Grid.Row="6" Background="White" BorderBrush="#D9E1E8" BorderThickness="1" CornerRadius="6" Padding="12">
+          <StackPanel>
+            <DockPanel><StackPanel><CheckBox x:Name="EnableMovesBox" Content="Enable moving for this session" Checked="EnableMoves_Changed" Unchecked="EnableMoves_Changed" Margin="0,0,20,4"/><TextBlock x:Name="SafetyText" Text="Starts read-only. No messages are changed by scanning." FontSize="11" Foreground="#687D87" TextWrapping="Wrap" MaxWidth="600"/></StackPanel><Button x:Name="MoveButton" Content="Move selected copies" Click="Move_Click" IsEnabled="False" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.AutomationId="MoveSelected"/></DockPanel>
+            <StackPanel x:Name="MoveProgressPanel" Visibility="Collapsed" Margin="0,12,0,0">
+              <TextBlock x:Name="MoveProgressText" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+              <ProgressBar x:Name="MoveProgressBar" Height="8" Margin="0,6,0,0" Foreground="#176B65" AutomationProperties.LabeledBy="{Binding ElementName=MoveProgressText}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+    <Border Grid.Row="2" Background="#E9EEF2" Padding="20,7"><TextBlock x:Name="StatusText" Text="Classic Outlook for Windows · local processing · read-only by default" FontSize="11" Foreground="#5F7480"/></Border>
+  </Grid>
+</Window>
