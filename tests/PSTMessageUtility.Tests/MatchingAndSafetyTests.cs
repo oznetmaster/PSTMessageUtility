@@ -50,6 +50,31 @@ public sealed class MatchingAndSafetyTests
 		Assert.That (result.Issues, Has.Count.EqualTo (1));
 		}
 
+	[Test]
+	public void MultiFolderProgressCountsAllCandidatesBeforeCheckingAny ()
+		{
+		var sent = new PstFolder (_store.StoreId, "sent", "root", "Sent Items", "Test/Sent Items", true);
+		var box = new FakeMailbox ([Message ("inbox-a"), Message ("inbox-b"),
+			 .. Enumerable.Range (0, 8).Select (i => Message ($"sent-{i}", sent.Id)),
+			 Message ("excluded-a", _target.Id), Message ("excluded-b", _target.Id)]);
+		var progress = new RecordedScanProgress ();
+		ScanResult result = new DuplicateScanner (box).Scan (
+			 new (_store, [_inbox, sent, _target], _target.Id, new ()), progress, CancellationToken.None);
+
+		ScanProgress[] checking = [.. progress.Updates.SkipWhile (p => p.Phase == "Reading metadata")];
+		Assert.That (progress.Updates.Select (p => p.Fraction), Is.Ordered);
+		Assert.That (checking.Select (p => p.CheckedItems), Is.EqualTo (Enumerable.Range (0, 11)));
+		Assert.That (checking.All (p => p.Phase == "Checking candidates" && p.CandidateItems == 10 && p.MetadataItems == 10), Is.True);
+		Assert.That (checking[0].Fraction, Is.EqualTo (0.5));
+		Assert.That (checking[2].Folder, Is.EqualTo (_inbox.Path));
+		Assert.That (checking[2].Fraction, Is.EqualTo (0.6).Within (0.000001));
+		Assert.That (checking[7].Folder, Is.EqualTo (sent.Path));
+		Assert.That (checking[7].Fraction, Is.EqualTo (0.85).Within (0.000001));
+		Assert.That (checking[^1].Fraction, Is.EqualTo (1));
+		Assert.That (result.Groups.Select (g => g.Messages.Count), Is.EqualTo (new[] { 2, 8 }));
+		Assert.That (result.ExcludedFolderCount, Is.EqualTo (1));
+		}
+
 	private sealed class RecordedScanProgress : IProgress<ScanProgress>
 		{
 		public List<ScanProgress> Updates { get; } = [];
@@ -635,14 +660,24 @@ public sealed class MatchingAndSafetyTests
 		Assert.That (journal.Events.Count, Is.EqualTo (128));
 		}
 
-	[Test]
-	public void SelectedMoverRechecksTheKeeperAfterPreflightBeforeAnyBatchWrite ()
+	[TestCase (false)]
+	[TestCase (true)]
+	public void SelectedMoverRechecksTheKeeperAfterPreflightBeforeAnyBatchWrite (bool useAlternateReader)
 		{
 		var box = new FakeMailbox (Message ("keeper"), Message ("copy1"), Message ("copy2"));
 		var journal = new FakeJournal ();
 		CleanupPlan plan = CleanupPlanner.Create (Scan (box), _target, ["copy1", "copy2"], Writable ());
 		int calls = 0;
-		CleanupResult result = new MoveCoordinator (box, Writable (), journal).Execute (plan, CancellationToken.None, null, _ =>
+		int alternateKeeperReads = 0;
+		var coordinator = useAlternateReader
+			 ? new MoveCoordinator (box, Writable (), journal, (storeId, messageId, options, token) =>
+			 {
+				 if (messageId == "keeper")
+					 alternateKeeperReads++;
+				 return box.ReadCurrent (storeId, messageId, options, token);
+			 })
+			 : new MoveCoordinator (box, Writable (), journal);
+		CleanupResult result = coordinator.Execute (plan, CancellationToken.None, null, _ =>
 		{
 			box.Messages["keeper"] = box.Messages["keeper"] with
 				{
@@ -661,6 +696,41 @@ public sealed class MatchingAndSafetyTests
 		Assert.That (result.Moved, Is.Zero);
 		Assert.That (result.StopReason, Does.Contain ("changed after scanning"));
 		Assert.That (journal.Events, Is.Empty);
+		Assert.That (alternateKeeperReads, Is.EqualTo (useAlternateReader ? 3 : 0));
+		}
+
+	[Test]
+	public void UndoSkipsUnconfirmedMovesAndRechecksLocationAfterPreview ()
+		{
+		DirectoryInfo work = Directory.CreateTempSubdirectory ("pst-undo-test-");
+		try
+			{
+			var box = new FakeMailbox (Message ("confirmed", _target.Id), Message ("uncertain", _target.Id));
+			string path = Path.Combine (work.FullName, "moves-test.jsonl");
+			Guid plan = Guid.NewGuid ();
+			MoveEvent Entry (string id) => new (plan, Guid.NewGuid (), "BeforeMove", _stamp, _store.StoreId, _store.FilePath,
+				 id, _inbox.Id, _target.Id, null, "content");
+			MoveEvent confirmed = Entry ("confirmed"), uncertain = Entry ("uncertain");
+			var journal = new JsonLineMoveJournal (path);
+			journal.AppendBatch ([confirmed, confirmed with { Stage = "Moved", MovedId = "confirmed" },
+				 uncertain, uncertain with { Stage = "NeedsInspection" }]);
+			var undo = new MoveUndo (box, Writable ());
+			MoveUndoPreview preview = undo.Preview (_store, path, CancellationToken.None);
+			Assert.That (preview.Moves.Select (move => move.Entry.MovedId), Is.EqualTo (new[] { "confirmed" }));
+			Assert.That (preview.Unavailable, Is.EqualTo (1));
+			Assert.That (() => new MoveUndo (box, new (false, [])).Execute (preview, null, CancellationToken.None),
+				 Throws.InvalidOperationException.With.Message.Contains ("read-only"));
+			box.Messages["confirmed"] = box.Messages["confirmed"] with { FolderId = _inbox.Id };
+			MoveUndoResult result = undo.Execute (preview, null, CancellationToken.None);
+			Assert.That (result.Restored, Is.Zero);
+			Assert.That (result.Skipped, Is.EqualTo (1));
+			Assert.That (box.MoveCalls, Is.Zero);
+			Assert.That (File.ReadAllLines (path), Has.Length.EqualTo (4));
+			}
+		finally
+			{
+			work.Delete (recursive: true);
+			}
 		}
 
 	private sealed class FakeSelectedMover (Func<PstFolder, PstFolder, IReadOnlyList<PlannedMove>, SelectedMoveReceipt> move) : ISelectedMessageMover

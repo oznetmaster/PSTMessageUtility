@@ -43,7 +43,9 @@
     </ol>
     <p>Subject, sender email address and plain message text always participate in matching. By default the utility also compares sent date and time, recipients, attachments and exact formatting. Sender name and full Internet headers are optional. Flags, categories, read state and recorded replies or forwards help you choose which copy to keep. Review any scan issues before moving.</p>
     <p>The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies the message bodies and status and handles messages that require the original reader.</p>
-    <p>The progress bar advances as the utility reads message metadata and checks duplicate candidates. The status line shows the current folder and item counts.</p>
+    <p>The progress bar uses its first half to read message metadata and count candidates. The second half advances as each candidate is checked across all included folders. The status line shows the current folder and item counts.</p>
+    <p>To scan and move in one operation, choose a destination, enable moving for the session, and select <strong>Move suggested copies after scanning</strong>. Choose <strong>Scan and move</strong> for the selected folder or <strong>Compare and move</strong> for Inbox copies with filed matches. Confirm the rules and destination before the scan. The utility moves suggestions with matching status or a reply preserved on the keeper. It rechecks each batch just before moving. A cancelled scan or a scan with issues skips the automatic move.</p>
+    <p>The default full recheck reads both messages again before moving. <strong>Fast recheck (folder locations only)</strong> uses the scan's content and status and confirms that each copy and its keeper are still in their expected folders. Edits made in place after the scan can go undetected. Both options confirm the destination and record moves for Undo.</p>
     <p class="note">Scanning is read-only. To block utility writes to a particular PST, add its full path to <code>ProtectedPstPaths</code> in the shared <code>%LOCALAPPDATA%\PSTMessageUtility\safety.json</code> and reopen the utility. Use doubled backslashes in JSON paths. Edit the shared file so your settings carry forward when you update. A new settings file starts with an empty list.</p>
   </section>
   <section id="folders">
@@ -58,6 +60,7 @@
     <h2>Reports and journals</h2>
     <p><strong>Export report</strong> produces a local HTML review with expandable folders and duplicate groups. Technical JSON is also available. Reports show message metadata and proposed destinations.</p>
     <p>The utility writes move journals and folder-operation inventories to <code>%LOCALAPPDATA%\PSTMessageUtility\journals</code>. If a write fails, check the source and destination or recovery folder and review the journal before retrying. Reports and journals can contain private message metadata and identifiers.</p>
+    <p>To undo confirmed duplicate moves, select the same PST, enable moving for the session, and choose <strong>Undo from journal</strong>. Select the move journal, then tick individual messages or filter by original or destination folder and choose <strong>Select only shown</strong>. Click <strong>Restore selected</strong> to return those messages to their original folders. Messages that have already left the recorded destination or whose original folder is unavailable are skipped. Destination folders stay in place.</p>
   </section>
   <section id="troubleshooting">
     <h2>Troubleshooting</h2>

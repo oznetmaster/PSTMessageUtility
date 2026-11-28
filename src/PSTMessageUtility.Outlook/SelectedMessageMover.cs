@@ -15,7 +15,7 @@ internal sealed class SelectedMessageMover : ISelectedMessageMover
 	private readonly Process _process;
 	private readonly Task<string> _errors;
 
-	public SelectedMessageMover (string helperPath, string profile, string storeId)
+	public SelectedMessageMover (string helperPath, string profile, string storeId, bool locationsOnly = false)
 		{
 		var start = new ProcessStartInfo (helperPath)
 			{
@@ -26,7 +26,7 @@ internal sealed class SelectedMessageMover : ISelectedMessageMover
 			RedirectStandardError = true,
 			StandardInputEncoding = new UTF8Encoding (encoderShouldEmitUTF8Identifier: false)
 			};
-		foreach (string arg in new[] { "selected", profile, storeId })
+		foreach (string arg in new[] { locationsOnly ? "selected-location" : "selected", profile, storeId })
 			start.ArgumentList.Add (arg);
 		_process = Process.Start (start) ?? throw new InvalidOperationException ("Could not start the selected-message MAPI helper.");
 		_errors = _process.StandardError.ReadToEndAsync ();

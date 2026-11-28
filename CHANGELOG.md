@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9
+
+- Count duplicate candidates across all included folders before checking them. The checking phase advances by candidates checked.
+- Add opt-in **Scan and Move** for suggested copies. The scan serves as the initial content verification, and each batch is rechecked before moving.
+- Use the hybrid Extended MAPI reader for full move verification when available. An optional **Fast recheck** verifies only the expected folder locations of the selected copy and its keeper. Full verification is the default.
+- Restore confirmed duplicate moves through **Undo from journal**, with selection by message or folder.
+
 ## 1.0.8
 
 - After comparing across a PST, prompt for a move destination before displaying the eligible Inbox copy count. The count updates when you select a destination without rerunning the scan.

@@ -71,4 +71,5 @@ public interface IMessageMover
 	ReviewedMessage ReadCurrent (string storeId, string messageId, MatchOptions options, CancellationToken cancellationToken);
 	string Move (string storeId, string messageId, string destinationFolderId);
 	bool IsInFolder (string storeId, string messageId, string folderId);
+	string? GetSubjectInFolder (string storeId, string messageId, string folderId) => IsInFolder (storeId, messageId, folderId) ? "" : null;
 	}

@@ -17,6 +17,7 @@ public sealed class DuplicateScanner (IMessageReader reader)
 		int metadataCount = 0, mailCount = 0, candidateCount = 0, verifiedCount = 0, checkedCount = 0, excluded = 0;
 		bool cancelled = false;
 		List<MessageMetadata>? across = request.AcrossFolders ? [] : null;
+		var pending = new List<(PstFolder? Folder, MessageMetadata[] Rows)> ();
 		string? inboxId = request.AcrossFolders ? request.Folders.SingleOrDefault (folder => folder.IsInbox)?.Id : null;
 		var folderPaths = request.Folders.ToDictionary (f => f.Id, f => f.Path, StringComparer.Ordinal);
 		var excludedIds = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
@@ -37,14 +38,15 @@ public sealed class DuplicateScanner (IMessageReader reader)
 
 		int folderCount = request.Folders.Count (folder => folder.CanContainMail && !excludedIds.Contains (folder.Id));
 		int foldersFinished = 0;
-		double folderWeight = request.AcrossFolders ? 0.5 : 1;
-		double metadataWeight = request.AcrossFolders ? 1 : 0.5;
 
 		double FolderFraction (double currentFolderFraction) =>
-			folderWeight * (foldersFinished + currentFolderFraction) / Math.Max (1, folderCount);
+			0.5 * (foldersFinished + currentFolderFraction) / Math.Max (1, folderCount);
 
 		void Report (string phase, string path, int items, double fraction) =>
 			progress?.Report (new (phase, path, items, candidateCount, checkedCount, fraction));
+
+		void ReportCheck (string path) => Report ("Checking candidates", path, metadataCount,
+			 candidateCount == 0 ? 1 : 0.5 + 0.5 * checkedCount / candidateCount);
 
 		try
 			{
@@ -65,7 +67,7 @@ public sealed class DuplicateScanner (IMessageReader reader)
 					{
 					rows = reader.ReadMetadata (folder, cancellationToken, progress is null ? null : (read, total) =>
 						Report ("Reading metadata", folder.Path, metadataCount + read,
-							FolderFraction (metadataWeight * (total > 0 ? Math.Min (0.99, (double)read / total) : 0))));
+							FolderFraction (total > 0 ? Math.Min (0.99, (double)read / total) : 0)));
 					}
 				catch (OperationCanceledException)
 					{
@@ -81,16 +83,20 @@ public sealed class DuplicateScanner (IMessageReader reader)
 				metadataCount += rows.Count;
 				MessageMetadata[] mail = [.. rows.Where (r => r.MessageClass == "IPM.Note" || r.MessageClass.StartsWith ("IPM.Note.", StringComparison.Ordinal))];
 				mailCount += mail.Length;
-				Report ("Reading metadata", folder.Path, metadataCount, FolderFraction (metadataWeight));
 				if (across is null)
-					VerifyCandidates (mail, folder, FolderFraction (metadataWeight), FolderFraction (1));
+					QueueCandidates (mail, folder);
 				else
 					across.AddRange (mail);
+				Report ("Reading metadata", folder.Path, metadataCount, FolderFraction (1));
 				foldersFinished++;
 				}
 
 			if (across is not null)
-				VerifyCandidates (across, null, folderWeight, 1);
+				QueueCandidates (across, null);
+			cancellationToken.ThrowIfCancellationRequested ();
+			ReportCheck (request.Store.Name);
+			foreach ((PstFolder? folder, MessageMetadata[] rows) in pending)
+				VerifyCandidateGroup (folder, rows);
 			}
 		catch (OperationCanceledException)
 			{
@@ -101,54 +107,58 @@ public sealed class DuplicateScanner (IMessageReader reader)
 			 metadataCount, mailCount, candidateCount, verifiedCount, excluded, cancelled, matches, issues,
 			 across is null ? null : folderPaths, inboxId);
 
-		void VerifyCandidates (IEnumerable<MessageMetadata> mail, PstFolder? folder, double start, double end)
+		void QueueCandidates (IEnumerable<MessageMetadata> mail, PstFolder? folder)
 			{
 			cancellationToken.ThrowIfCancellationRequested ();
-			IGrouping<string, MessageMetadata>[] candidates = [.. mail.GroupBy (r => ContentMatching.CandidateKey (r, request.Options)).Where (g => g.Skip (1).Any () && (folder is not null || IsInboxOrMultipleFolders (g.Select (r => r.FolderId))))];
-			int total = candidates.Sum (g => g.Count ());
-			candidateCount += total;
-			int checkedBefore = checkedCount;
-			Report ("Checking candidates", folder?.Path ?? request.Store.Name, metadataCount, total > 0 ? start : end);
-			foreach (IGrouping<string, MessageMetadata>? candidateGroup in candidates)
+			foreach (IGrouping<string, MessageMetadata> group in mail.GroupBy (r => ContentMatching.CandidateKey (r, request.Options)))
 				{
-				var verified = new List<ReviewedMessage> ();
-				bool completeGroup = true;
-				foreach (MessageMetadata? row in candidateGroup)
-					{
-					cancellationToken.ThrowIfCancellationRequested ();
-					string path = folder?.Path ?? folderPaths.GetValueOrDefault (row.FolderId, row.FolderId);
-					try
-						{
-						MessageContent message = reader.ReadMessage (request.Store.StoreId, row.Id, request.Options, cancellationToken);
-						if (message.Id != row.Id || message.FolderId != (folder?.Id ?? row.FolderId) || !folderPaths.ContainsKey (message.FolderId))
-							throw new InvalidOperationException ("Message location changed during the scan.");
-						verified.Add (ContentMatching.Review (message, request.Options));
-						verifiedCount++;
-						}
-					catch (OperationCanceledException)
-						{
-						throw;
-						}
-					catch (Exception ex)
-						{
-						completeGroup = false;
-						issues.Add (new (path, row.Id, Describe (ex)));
-						}
-
-					checkedCount++;
-					Report ("Checking candidates", path, metadataCount, start + (end - start) * (checkedCount - checkedBefore) / total);
-					}
-
-				if (!completeGroup)
+				if (!group.Skip (1).Any () || (folder is null && !IsInboxOrMultipleFolders (group.Select (r => r.FolderId))))
 					continue;
-				foreach (IGrouping<string, ReviewedMessage> match in verified.GroupBy (m => m.ContentHash))
+				MessageMetadata[] candidates = [.. group];
+				pending.Add ((folder, candidates));
+				candidateCount += candidates.Length;
+				}
+			}
+
+		void VerifyCandidateGroup (PstFolder? folder, MessageMetadata[] rows)
+			{
+			var verified = new List<ReviewedMessage> ();
+			bool completeGroup = true;
+			foreach (MessageMetadata row in rows)
+				{
+				cancellationToken.ThrowIfCancellationRequested ();
+				string path = folder?.Path ?? folderPaths.GetValueOrDefault (row.FolderId, row.FolderId);
+				try
 					{
-					ReviewedMessage[] members = [.. match];
-					if (members.Length < 2 || (folder is null && !IsInboxOrMultipleFolders (members.Select (m => m.FolderId))))
-						continue;
-					ReviewedMessage keeper = ContentMatching.SuggestKeeper (members);
-					matches.Add (new (keeper.FolderId, folderPaths[keeper.FolderId], match.Key, members, keeper.Id));
+					MessageContent message = reader.ReadMessage (request.Store.StoreId, row.Id, request.Options, cancellationToken);
+					if (message.Id != row.Id || message.FolderId != (folder?.Id ?? row.FolderId) || !folderPaths.ContainsKey (message.FolderId))
+						throw new InvalidOperationException ("Message location changed during the scan.");
+					verified.Add (ContentMatching.Review (message, request.Options));
+					verifiedCount++;
 					}
+				catch (OperationCanceledException)
+					{
+					throw;
+					}
+				catch (Exception ex)
+					{
+					completeGroup = false;
+					issues.Add (new (path, row.Id, Describe (ex)));
+					}
+
+				checkedCount++;
+				ReportCheck (path);
+				}
+
+			if (!completeGroup)
+				return;
+			foreach (IGrouping<string, ReviewedMessage> match in verified.GroupBy (m => m.ContentHash))
+				{
+				ReviewedMessage[] members = [.. match];
+				if (members.Length < 2 || (folder is null && !IsInboxOrMultipleFolders (members.Select (m => m.FolderId))))
+					continue;
+				ReviewedMessage keeper = ContentMatching.SuggestKeeper (members);
+				matches.Add (new (keeper.FolderId, folderPaths[keeper.FolderId], match.Key, members, keeper.Id));
 				}
 			}
 

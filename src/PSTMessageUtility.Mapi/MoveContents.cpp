@@ -181,7 +181,7 @@ static bool CheckMessage(IMsgStore* store, Bytes& id, Bytes& folder, const Verif
     return modified == expected->modifiedSeconds && unread == expected->unread;
 }
 
-static void MoveSelected(IMsgStore* store, const std::string& line)
+static void MoveSelected(IMsgStore* store, const std::string& line, bool locationsOnly)
 {
     std::istringstream request(line);
     std::string sourceToken, destinationToken;
@@ -212,9 +212,10 @@ static void MoveSelected(IMsgStore* store, const std::string& line)
     {
         auto& copy = copies[index];
         auto& keeper = keepers[index];
-        if (selected.count(keeper.id) || !CheckMessage(store, copy.id, copy.folder, &copy) ||
-            !CheckMessage(store, keeper.id, keeper.folder, &keeper))
-            throw std::runtime_error("A selected copy or retained message changed just before the batch. Scan again.");
+        if (selected.count(keeper.id) || !CheckMessage(store, copy.id, copy.folder, locationsOnly ? nullptr : &copy) ||
+            !CheckMessage(store, keeper.id, keeper.folder, locationsOnly ? nullptr : &keeper))
+            throw std::runtime_error(locationsOnly ? "A selected copy or its keeper left its expected folder. Scan again." :
+                "A selected copy or retained message changed just before the batch. Scan again.");
         entries.push_back({static_cast<ULONG>(copy.id.size()), copy.id.data()});
     }
     ENTRYLIST messages{static_cast<ULONG>(entries.size()), entries.data()};
@@ -229,12 +230,12 @@ static void MoveSelected(IMsgStore* store, const std::string& line)
     std::cout << "RESULT " << std::hex << static_cast<unsigned long>(result) << confirmed.str() << std::endl;
 }
 
-static int RunSelected(IMsgStore* store)
+static int RunSelected(IMsgStore* store, bool locationsOnly)
 {
     std::cout << "READY" << std::endl;
     for (std::string line; std::getline(std::cin, line);)
     {
-        try { MoveSelected(store, line); }
+        try { MoveSelected(store, line, locationsOnly); }
         catch (const std::exception& error) { std::cout << "REJECT " << error.what() << std::endl; }
     }
     return 0;
@@ -247,7 +248,8 @@ int wmain(int argc, wchar_t** argv)
 {
     try
     {
-        const bool selected = argc == 4 && wcscmp(argv[1], L"selected") == 0;
+        const bool selectedLocations = argc == 4 && wcscmp(argv[1], L"selected-location") == 0;
+        const bool selected = selectedLocations || (argc == 4 && wcscmp(argv[1], L"selected") == 0);
         const bool read = argc == 4 && wcscmp(argv[1], L"read-parts") == 0;
         const bool preview = argc == 6 && wcscmp(argv[1], L"preview") == 0;
         const bool move = argc == 9 && wcscmp(argv[1], L"move") == 0;
@@ -267,7 +269,7 @@ int wmain(int argc, wchar_t** argv)
         RequireOk(session->OpenMsgStore(0, static_cast<ULONG>(storeId.size()), EntryId(storeId), nullptr,
             MDB_NO_DIALOG | (read ? MDB_NO_MAIL : preview || emptyPreview ? 0 : MDB_WRITE), store.GetAddressOf()), "OpenMsgStore");
         if (read) return scan::Run(store.Get());
-        if (selected) return RunSelected(store.Get());
+        if (selected) return RunSelected(store.Get(), selectedLocations);
         auto sourceId = Decode(argv[4]);
         if (emptyPreview || emptyToTrash || emptyPermanent)
             return RunEmptyContents(store.Get(), storeId, sourceId, argv, emptyPreview, emptyPermanent);

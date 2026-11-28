@@ -59,6 +59,25 @@ public readonly record struct CleanupProgress (CleanupPhase Phase, int Completed
 
 public static class CleanupPlanner
 	{
+	public static CleanupPlan? CreateSuggestedMoves (ScanResult scan, PstFolder destination, PstFolder? inbox, WritePolicy policy, bool preserveHierarchy)
+		{
+		policy.Demand (scan.Store);
+		if (scan.Cancelled || scan.Issues.Count > 0)
+			return null;
+		if (scan.IsCrossFolder)
+			{
+			if (inbox is null || scan.InboxFolderId != inbox.Id)
+				throw new InvalidOperationException ("This PST has no eligible Inbox.");
+			string[] selected = [.. PreviewInboxMoves (scan, inbox, destination, preserveHierarchy).Values
+				 .Where (move => ContentMatching.CanSuggestMove (move.Keeper, move.Message)).Select (move => move.Message.Id)];
+			return selected.Length == 0 ? null : CreateInboxMoves (scan, inbox, destination, selected, policy, preserveHierarchy);
+			}
+
+		string[] copies = [.. scan.Groups.SelectMany (group => group.Messages.Where (copy => ContentMatching.CanSuggestMove (group, copy)))
+			 .Select (copy => copy.Id)];
+		return copies.Length == 0 ? null : Create (scan, destination, copies, policy, preserveHierarchy);
+		}
+
 	public static CleanupPlan Create (ScanResult scan, PstFolder destination, IReadOnlyCollection<string> selectedIds, WritePolicy policy, bool preserveHierarchy = false)
 		{
 		if (scan.IsCrossFolder)
@@ -153,15 +172,28 @@ public static class CleanupPlanner
 
 public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IMoveJournal journal)
 	{
+	private readonly Func<string, string, MatchOptions, CancellationToken, ReviewedMessage> _readCurrent = mover.ReadCurrent;
+
+	public MoveCoordinator (IMessageMover mover, WritePolicy policy, IMoveJournal journal,
+		 Func<string, string, MatchOptions, CancellationToken, ReviewedMessage> readCurrent) : this (mover, policy, journal)
+		{
+		_readCurrent = readCurrent;
+		}
+
 	public CleanupResult Execute (CleanupPlan plan, CancellationToken cancellationToken) => Execute (plan, cancellationToken, null);
 
 	public CleanupResult Execute (CleanupPlan plan, CancellationToken cancellationToken, IProgress<CleanupProgress>? progress)
 		 => Execute (plan, cancellationToken, progress, null);
 
 	public CleanupResult Execute (CleanupPlan plan, CancellationToken cancellationToken, IProgress<CleanupProgress>? progress,
-		 Func<PstStore, ISelectedMessageMover?>? openSelectedMover)
+		 Func<PstStore, ISelectedMessageMover?>? openSelectedMover) => Execute (plan, cancellationToken, progress, openSelectedMover, freshScan: false);
+
+	internal CleanupResult Execute (CleanupPlan plan, CancellationToken cancellationToken, IProgress<CleanupProgress>? progress,
+		 Func<PstStore, ISelectedMessageMover?>? openSelectedMover, bool freshScan, bool locationsOnly = false)
 		{
-		// All policy, scope and stale-data checks occur before the first journal entry or Outlook move.
+		if (locationsOnly && !freshScan)
+			throw new InvalidOperationException ("Location-only verification requires an immediate scan.");
+		// Validate the whole plan before any move. An immediate scan already supplies the initial content checks.
 		policy.Demand (plan.Store);
 		PstStore actualStore = mover.GetStore (plan.Store.StoreId);
 		if (!PstPaths.Equivalent (actualStore.FilePath, plan.Store.FilePath))
@@ -215,8 +247,11 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 					}
 				}
 
-			Verify (move.Message, plan, cancellationToken);
-			Verify (move.Keeper, plan, cancellationToken);
+			if (!freshScan)
+				{
+				Verify (move.Message, plan, cancellationToken);
+				Verify (move.Keeper, plan, cancellationToken);
+				}
 			var parts = move.DestinationSubfolders ?? [];
 			FolderRouting.Validate (parts);
 			if (!plan.PreserveHierarchy && parts.Length > 0)
@@ -225,7 +260,8 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 			if (existing?.Id == move.Message.FolderId)
 				throw new InvalidOperationException ("A routed destination would be the original source folder.");
 			verified++;
-			progress?.Report (new (CleanupPhase.Verifying, verified, total));
+			if (!freshScan)
+				progress?.Report (new (CleanupPhase.Verifying, verified, total));
 			}
 
 		progress?.Report (new (CleanupPhase.Moving, 0, total));
@@ -233,7 +269,7 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 			return new (plan.Id, [], Cancelled: true);
 		using ISelectedMessageMover? selectedMover = total > 1 ? openSelectedMover?.Invoke (actualStore) : null;
 		if (selectedMover is not null)
-			return ExecuteSelected (plan, actualStore, destination, selectedMover, cancellationToken, progress);
+			return ExecuteSelected (plan, actualStore, destination, selectedMover, cancellationToken, progress, locationsOnly);
 		var outcomes = new List<MoveOutcome> ();
 		bool cancelled = false;
 		foreach (PlannedMove move in plan.Moves)
@@ -246,8 +282,17 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 			// Recheck each pair immediately before moving, including after earlier moves in this batch.
 			try
 				{
-				Verify (move.Message, plan, cancellationToken);
-				Verify (move.Keeper, plan, cancellationToken);
+				if (locationsOnly)
+					{
+					if (!mover.IsInFolder (actualStore.StoreId, move.Message.Id, move.Message.FolderId) ||
+						 !mover.IsInFolder (actualStore.StoreId, move.Keeper.Id, move.Keeper.FolderId))
+						throw new InvalidOperationException ("A selected copy or its keeper left its expected folder. Scan again before moving.");
+					}
+				else
+					{
+					Verify (move.Message, plan, cancellationToken);
+					Verify (move.Keeper, plan, cancellationToken);
+					}
 				if (plan.InboxFolderId is not null)
 					{
 					PstFolder currentDestination = mover.GetFolder (actualStore.StoreId, destination.Id);
@@ -346,7 +391,7 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 		}
 
 	private CleanupResult ExecuteSelected (CleanupPlan plan, PstStore store, PstFolder destination,
-		 ISelectedMessageMover selectedMover, CancellationToken token, IProgress<CleanupProgress>? progress)
+		 ISelectedMessageMover selectedMover, CancellationToken token, IProgress<CleanupProgress>? progress, bool locationsOnly)
 		{
 		const int batchSize = 64;
 		var outcomes = new List<MoveOutcome> ();
@@ -372,8 +417,13 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 				var checkedKeepers = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
 				foreach (PlannedMove? move in batch)
 					{
-					Verify (move.Message, plan, token);
-					Verify (move.Keeper, plan, token);
+					token.ThrowIfCancellationRequested ();
+					// In fast mode the native mover checks both exact message locations immediately before the batch.
+					if (!locationsOnly)
+						{
+						Verify (move.Message, plan, token);
+						Verify (move.Keeper, plan, token);
+						}
 					if (plan.InboxFolderId is not null && checkedKeepers.Add (move.Keeper.FolderId))
 						VerifyInboxRetention (move, plan, currentDestination);
 					}
@@ -481,7 +531,7 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 
 	private void Verify (ReviewedMessage expected, CleanupPlan plan, CancellationToken cancellationToken)
 		{
-		ReviewedMessage current = mover.ReadCurrent (plan.Store.StoreId, expected.Id, plan.Options, cancellationToken);
+		ReviewedMessage current = _readCurrent (plan.Store.StoreId, expected.Id, plan.Options, cancellationToken);
 		if (current.Id != expected.Id || current.FolderId != expected.FolderId || current.ContentHash != expected.ContentHash ||
 			 current.StateHash != expected.StateHash || current.ModifiedUtc != expected.ModifiedUtc || !current.State.Complete)
 			{

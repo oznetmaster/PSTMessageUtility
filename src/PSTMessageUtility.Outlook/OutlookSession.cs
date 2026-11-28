@@ -482,7 +482,9 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 	public ReviewedMessage ReadCurrent (string storeId, string messageId, MatchOptions options, CancellationToken cancellationToken)
 		 => ContentMatching.Review (ReadMessage (storeId, messageId, options, cancellationToken), options);
 
-	public ISelectedMessageMover? OpenSelectedMessageMover (PstStore approved)
+	public ISelectedMessageMover? OpenSelectedMessageMover (PstStore approved) => OpenSelectedMessageMover (approved, locationsOnly: false);
+
+	private ISelectedMessageMover? OpenSelectedMessageMover (PstStore approved, bool locationsOnly)
 		{
 		_policy.Demand (approved);
 		PstStore actual = GetStore (approved.StoreId);
@@ -493,7 +495,7 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		if (architecture is null)
 			return null;
 		string helper = FolderContentsMove.HelperPath (architecture);
-		return File.Exists (helper) ? new SelectedMessageMover (helper, (string)_session.CurrentProfileName, actual.StoreId) : null;
+		return File.Exists (helper) ? new SelectedMessageMover (helper, (string)_session.CurrentProfileName, actual.StoreId, locationsOnly) : null;
 		}
 
 	public string Move (string storeId, string messageId, string destinationFolderId)
@@ -519,6 +521,14 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		dynamic item = scope.Own ((object)_session.GetItemFromID (messageId, storeId));
 		dynamic parent = scope.Own ((object)item.Parent);
 		return (string)parent.StoreID == storeId && (string)parent.EntryID == folderId;
+		}
+
+	public string? GetSubjectInFolder (string storeId, string messageId, string folderId)
+		{
+		using var scope = new ComScope ();
+		dynamic item = scope.Own ((object)_session.GetItemFromID (messageId, storeId));
+		dynamic parent = scope.Own ((object)item.Parent);
+		return (string)parent.StoreID == storeId && (string)parent.EntryID == folderId ? (string)item.Subject ?? "" : null;
 		}
 
 	private static string Text (object? value) => value as string ?? "";

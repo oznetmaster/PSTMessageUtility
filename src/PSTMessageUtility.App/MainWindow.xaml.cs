@@ -225,9 +225,14 @@ public partial class MainWindow : Window
 		}
 	private void Destination_Changed (object sender, SelectionChangedEventArgs e)
 		{
-		if (_ready && !_busy && _scan is { } result)
+		if (!_ready || _busy)
+			return;
+		if (_scan is { } result)
 			UpdateMoveDestinations (result);
+		else
+			UpdateButtons ();
 		}
+	private void ScanAndMove_Changed (object sender, RoutedEventArgs e) => UpdateButtons ();
 	private void ClearDestination_Click (object sender, RoutedEventArgs e)
 		{
 		if (!_busy)
@@ -254,10 +259,17 @@ public partial class MainWindow : Window
 
 	private async Task ScanAsync (bool acrossFolders)
 		{
-		if (_busy || Store is null || _source is null)
+		if (_busy || Store is not { } store || _source is null)
 			return;
-		PstFolder? proposedDestination = acrossFolders ? null : Destination;
-		if (proposedDestination?.Id == _source.Id)
+		bool moveAfterScan = ScanAndMoveBox.IsEnabled && ScanAndMoveBox.IsChecked == true;
+		bool fastRecheck = moveAfterScan && FastScanAndMoveBox.IsChecked == true;
+		PstFolder? proposedDestination = acrossFolders && !moveAfterScan ? null : Destination;
+		if (acrossFolders && moveAfterScan && Inbox is null)
+			{
+			ShowError (new InvalidOperationException ("This PST has no eligible Inbox for an automatic move."));
+			return;
+			}
+		if (!acrossFolders && proposedDestination?.Id == _source.Id)
 			{
 			ShowError (new InvalidOperationException ("Source and move destination must be different folders."));
 			return;
@@ -291,7 +303,7 @@ public partial class MainWindow : Window
 		if (proposedDestination is { } destination)
 			{
 			// The scanner can exclude a subtree inside the request. Catch a source already inside it here.
-			if (FolderRouting.ContainsFolder (destination, _source.Id, _source.Path))
+			if (!acrossFolders && FolderRouting.ContainsFolder (destination, _source.Id, _source.Path))
 				{
 				ShowError (new InvalidOperationException ("The source is inside the selected destination; choose another destination."));
 				return;
@@ -301,9 +313,27 @@ public partial class MainWindow : Window
 				excludedDestinationId = destination.Id;
 			}
 
-		var request = new ScanRequest (Store, selectedFolders, excludedDestinationId, Options (), acrossFolders);
+		var request = new ScanRequest (store, selectedFolders, excludedDestinationId, Options (), acrossFolders);
+		bool preserve = PreserveFoldersBox.IsChecked == true;
+		string? journalPath = null;
+		if (moveAfterScan && proposedDestination is { } target)
+			{
+			string scope = acrossFolders ? $"all mail folders in {store.Name}" : _source.Path +
+				 (RecursiveBox.IsChecked == true ? " and its subfolders" : "");
+			string selection = acrossFolders ? "Inbox copies with a matching filed message" : "suggested duplicate copies within each folder";
+			string recheck = fastRecheck
+				 ? "Fast recheck uses the scan's content and status. Before moving, it checks only that both messages are still in their expected folders. Edits made in place after the scan can go undetected."
+				 : "Full recheck reads both messages again before moving.";
+			string confirmation = $"Scan {scope} and move {selection} to:\n{target.Path}\n\n" +
+				 $"The scan selects copies with matching status or a reply preserved on the keeper.\n\n{recheck}\n\nAn undo journal will be saved. Continue?";
+			if (MessageBox.Show (this, confirmation, "Confirm scan and move", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+				return;
+			journalPath = NewMoveJournalPath (Guid.NewGuid ());
+			ScanAndMoveBox.IsChecked = false;
+			}
 		InvalidateScan ();
 		SetBusy (true);
+		_moving = moveAfterScan;
 		_cancellation = new ();
 		CancellationToken token = _cancellation.Token;
 		bool showProgress = true;
@@ -315,21 +345,44 @@ public partial class MainWindow : Window
 		});
 		try
 			{
-			ScanResult result = await _worker.Run (() =>
+			var moveProgress = new Progress<CleanupProgress> (p =>
 			{
-				using OutlookSession outlook = Open ();
-				return outlook.ScanDuplicates (request, progress, token);
+				if (!showProgress)
+					return;
+				ScanProgress.Visibility = Visibility.Collapsed;
+				DisplayMoveProgress (p);
+			});
+			(ScanResult scan, CleanupResult? move, int selected) = await _worker.Run (() =>
+			{
+				using OutlookSession outlook = Open (moveAfterScan);
+				return journalPath is not null && proposedDestination is not null
+					 ? outlook.ScanAndMoveDuplicates (request, proposedDestination, preserve, new JsonLineMoveJournal (journalPath), progress, moveProgress, token, locationsOnly: fastRecheck)
+					 : (outlook.ScanDuplicates (request, progress, token), null, 0);
 			});
 			showProgress = false;
-			DisplayScan (result);
+			if (move is not null)
+				DisplayMoveResult (move, selected, journalPath!);
+			else
+				{
+				DisplayScan (scan);
+				if (moveAfterScan && !scan.Cancelled)
+					StatusText.Text += scan.Issues.Count == 0 ? " · No suggested copies eligible for automatic moving" : " · Automatic move skipped because the scan reported issues";
+				}
+			}
+		catch (OperationCanceledException) when (token.IsCancellationRequested)
+			{
+			StatusText.Text = "Scan and move cancelled.";
 			}
 		catch (Exception ex)
 			{
 			showProgress = false;
-			ShowError (ex);
+			ShowError (journalPath is null ? ex : new InvalidOperationException (ex.Message + "\nReview the move journal if it was created:\n" + journalPath));
 			}
 		finally
 			{
+			showProgress = false;
+			_moving = false;
+			MoveProgressPanel.Visibility = Visibility.Collapsed;
 			_cancellation.Dispose ();
 			_cancellation = null;
 			SetBusy (false);
@@ -548,7 +601,7 @@ public partial class MainWindow : Window
 			_moving = true;
 			_cancellation = new ();
 			CancellationToken token = _cancellation.Token;
-			string journalPath = Path.Combine (_workspace, "journals", $"moves-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{plan.Id:N}.jsonl");
+			string journalPath = NewMoveJournalPath (plan.Id);
 			pendingJournalPath = journalPath;
 			showProgress = true;
 			DisplayMoveProgress (new (CleanupPhase.Verifying, 0, plan.Moves.Count));
@@ -561,17 +614,10 @@ public partial class MainWindow : Window
 			{
 				using OutlookSession outlook = Open (true);
 				using IDisposable transferLock = outlook.LockTransfers (plan.Store);
-				return new MoveCoordinator (outlook, policy, new JsonLineMoveJournal (journalPath))
-						 .Execute (plan, token, progress, outlook.OpenSelectedMessageMover);
+				return outlook.MoveDuplicates (plan, new JsonLineMoveJournal (journalPath), progress, token);
 			});
 			showProgress = false;
-			MoveProgressPanel.Visibility = Visibility.Collapsed;
-			InvalidateScan ();
-			string outcome = result.Cancelled ? "cancelled" : result.Moved == plan.Moves.Count && result.StopReason is null ? "finished" : "stopped";
-			StatusText.Text = $"{result.Moved:N0} of {plan.Moves.Count:N0} moved · {outcome} · scan again before further cleanup";
-			IEnumerable<string?> errors = result.Outcomes.Where (o => o.Status != "Moved").Select (o => o.Error).Prepend (result.StopReason)
-				 .Where (error => !string.IsNullOrWhiteSpace (error)).Distinct ();
-			_ = MessageBox.Show (this, $"Confirmed moves: {result.Moved:N0} of {plan.Moves.Count:N0}\nJournal: {journalPath}\n{string.Join ("\n", errors)}", "Move results", MessageBoxButton.OK, MessageBoxImage.Information);
+			DisplayMoveResult (result, plan.Moves.Count, journalPath);
 			}
 		catch (Exception ex)
 			{
@@ -585,6 +631,118 @@ public partial class MainWindow : Window
 			_moving = false;
 			_cancellation?.Dispose ();
 			_cancellation = null;
+			SetBusy (false);
+			}
+		}
+
+	private string NewMoveJournalPath (Guid operationId) =>
+		 Path.Combine (_workspace, "journals", $"moves-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{operationId:N}.jsonl");
+
+	private void DisplayMoveResult (CleanupResult result, int selected, string journalPath)
+		{
+		MoveProgressPanel.Visibility = Visibility.Collapsed;
+		InvalidateScan ();
+		string outcome = result.Cancelled ? "cancelled" : result.Moved == selected && result.StopReason is null ? "finished" : "stopped";
+		StatusText.Text = $"{result.Moved:N0} of {selected:N0} moved · {outcome} · scan again before further cleanup";
+		IEnumerable<string?> errors = result.Outcomes.Where (o => o.Status != "Moved").Select (o => o.Error).Prepend (result.StopReason)
+			 .Where (error => !string.IsNullOrWhiteSpace (error)).Distinct ();
+		_ = MessageBox.Show (this, $"Confirmed moves: {result.Moved:N0} of {selected:N0}\nJournal: {journalPath}\n{string.Join ("\n", errors)}", "Move results", MessageBoxButton.OK, MessageBoxImage.Information);
+		}
+
+	private async void UndoMove_Click (object sender, RoutedEventArgs e)
+		{
+		if (_busy || _demo || Store is not { } store || EnableMovesBox.IsChecked != true)
+			return;
+		WritePolicy policy = _safety.Policy (true);
+		if (policy.IsProtected (store.FilePath))
+			return;
+		string journals = Path.Combine (_workspace, "journals");
+		if (!Directory.Exists (journals))
+			{
+			StatusText.Text = "There are no move journals to undo.";
+			return;
+			}
+		var dialog = new OpenFileDialog { Title = "Choose a duplicate move journal", InitialDirectory = journals,
+			 Filter = "Duplicate move journals|moves-*.jsonl", CheckFileExists = true };
+		if (dialog.ShowDialog (this) != true)
+			return;
+		string journal = dialog.FileName;
+		if (!PstPaths.Equivalent (Path.GetDirectoryName (journal)!, journals) ||
+			 !Path.GetFileName (journal).StartsWith ("moves-", StringComparison.OrdinalIgnoreCase) ||
+			 !Path.GetExtension (journal).Equals (".jsonl", StringComparison.OrdinalIgnoreCase))
+			{
+			ShowError (new InvalidOperationException ("Choose a duplicate move journal from the utility's journals folder."));
+			return;
+			}
+
+		SetBusy (true, showScanProgress: false);
+		_moving = true;
+		_cancellation = new ();
+		CancellationToken token = _cancellation.Token;
+		bool showProgress = true;
+		try
+			{
+			StatusText.Text = "Checking which journaled moves can be undone…";
+			MoveUndoPreview preview = await _worker.Run (() =>
+			{
+				using OutlookSession outlook = Open ();
+				return new MoveUndo (outlook, policy).Preview (store, journal, token);
+			});
+			token.ThrowIfCancellationRequested ();
+			if (preview.Moves.Count == 0)
+				{
+				StatusText.Text = $"No confirmed moves can be restored from this journal · {preview.Unavailable:N0} unavailable";
+				return;
+				}
+
+			var selection = new UndoMovesWindow (preview) { Owner = this };
+			if (selection.ShowDialog () != true)
+				{
+				StatusText.Text = "Undo cancelled.";
+				return;
+				}
+
+			token.ThrowIfCancellationRequested ();
+			preview = preview with { Moves = selection.SelectedMoves };
+			MoveProgressPanel.Visibility = Visibility.Visible;
+			MoveProgressBar.Maximum = preview.Moves.Count;
+			MoveProgressBar.Value = 0;
+			MoveProgressText.Text = $"Restoring messages · 0 of {preview.Moves.Count:N0} processed";
+			var progress = new Progress<int> (count =>
+			{
+				if (!showProgress)
+					return;
+				MoveProgressBar.Value = count;
+				MoveProgressText.Text = $"Restoring messages · {count:N0} of {preview.Moves.Count:N0} processed";
+			});
+			MoveUndoResult result = await _worker.Run (() =>
+			{
+				using OutlookSession outlook = Open (true);
+				using IDisposable transferLock = outlook.LockTransfers (store);
+				return new MoveUndo (outlook, policy).Execute (preview, progress, token);
+			});
+			showProgress = false;
+			InvalidateScan ();
+			string outcome = result.Cancelled ? "cancelled" : result.StopReason is null ? "finished" : "stopped";
+			StatusText.Text = $"{result.Restored:N0} restored · {result.Skipped + preview.Unavailable:N0} skipped · undo {outcome}";
+			if (result.StopReason is { } reason)
+				ShowError (new InvalidOperationException (StatusText.Text + "\n" + reason + "\nJournal: " + journal));
+			}
+		catch (OperationCanceledException) when (token.IsCancellationRequested)
+			{
+			StatusText.Text = "Undo cancelled.";
+			}
+		catch (Exception exception)
+			{
+			ShowError (exception);
+			}
+		finally
+			{
+			showProgress = false;
+			_moving = false;
+			_cancellation.Dispose ();
+			_cancellation = null;
+			MoveProgressPanel.Visibility = Visibility.Collapsed;
 			SetBusy (false);
 			}
 		}
@@ -636,9 +794,8 @@ public partial class MainWindow : Window
 		{
 		bool protect = _demo || (Store is not null && _safety.Policy ().IsProtected (Store.FilePath));
 		bool across = _scan?.IsCrossFolder == true;
-		bool scopedMoves = !across || Rows.Any (r => r.InboxMove is not null);
-		EnableMovesBox.IsEnabled = !_busy && Store is not null && !protect && scopedMoves;
-		bool enabled = !protect && scopedMoves && EnableMovesBox.IsChecked == true;
+		EnableMovesBox.IsEnabled = !_busy && Store is not null && !protect;
+		bool enabled = !protect && EnableMovesBox.IsChecked == true;
 		ModeBadge.Text = _demo ? "PREVIEW · SAMPLE DATA" : enabled ? "MOVING ENABLED" : "READ-ONLY SESSION";
 		SafetyText.Text = protect ? _demo ? "Preview uses sample data. Outlook is not connected." : "This PST is protected in safety.json. Moving is blocked."
 			 : across ? Inbox is null ? "This PST has no eligible Inbox. You can review and export matches. Inbox-only moves are unavailable."
@@ -656,6 +813,17 @@ public partial class MainWindow : Window
 		SuggestButton.IsEnabled = reviewable && (_scan?.IsCrossFolder == false || Rows.Any (r => r.InboxMove is not null));
 		ExportButton.IsEnabled = !_busy && _scan is not null;
 		bool canMove = !_demo && Store is not null && !_safety.Policy ().IsProtected (Store.FilePath) && EnableMovesBox.IsChecked == true;
+		bool canAutoMove = canMove && Destination is not null;
+		ScanAndMoveBox.IsEnabled = !_busy && canAutoMove;
+		if (!_busy && !canAutoMove)
+			ScanAndMoveBox.IsChecked = false;
+		bool auto = canAutoMove && ScanAndMoveBox.IsChecked == true;
+		FastScanAndMoveBox.IsEnabled = !_busy && auto;
+		if (!_busy && !auto)
+			FastScanAndMoveBox.IsChecked = false;
+		ScanButton.Content = auto ? "Scan and move" : "Scan folder";
+		AcrossFoldersButton.Content = auto ? "Compare and move" : "Compare across PST";
+		UndoMoveButton.IsEnabled = !_busy && canMove;
 		int selectedCount = Rows.Count (r => r.Selected);
 		MoveButton.IsEnabled = reviewable && canMove && Destination is not null && selectedCount > 0;
 		MoveButton.Content = selectedCount > 0 ? $"Move {selectedCount} selected copies" : "Move selected copies";

@@ -231,7 +231,7 @@ public sealed class OutlookLaunchTests
 			Assert.That (columns.Single (column => Equals (column.Header, "Source folder")).Visibility, Is.EqualTo (Visibility.Visible));
 			Assert.That (columns.Single (column => Equals (column.Header, "Move destination")).Visibility, Is.EqualTo (Visibility.Collapsed));
 			Assert.That (window.Rows.All (row => !row.CanSelect && !row.IsKeeper), Is.True);
-			Assert.That (moves.IsEnabled, Is.False);
+			Assert.That (moves.IsEnabled, Is.True);
 			Assert.That (moves.IsChecked, Is.False);
 			Assert.That (((Button)window.FindName ("MoveButton")).IsEnabled, Is.False);
 			Assert.That (((Button)window.FindName ("ExportButton")).IsEnabled, Is.True);
@@ -273,6 +273,34 @@ public sealed class OutlookLaunchTests
 			destination.SelectedIndex = -1;
 			Assert.That (summary.Text, Is.EqualTo (chooseDestination));
 			Assert.That (window.Rows, Is.EqualTo (rows));
+			}
+		finally
+			{
+			Close (window);
+			}
+		}
+
+	[Test]
+	public async Task FastRecheckRequiresAnExplicitScanAndMoveOptIn ()
+		{
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
+		try
+			{
+			await Connect (window, new (_archive.StoreId, _inbox.Id));
+			var fast = (CheckBox)window.FindName ("FastScanAndMoveBox");
+			var combined = (CheckBox)window.FindName ("ScanAndMoveBox");
+			var moves = (CheckBox)window.FindName ("EnableMovesBox");
+			var destination = (ComboBox)window.FindName ("DestinationBox");
+			destination.SelectedItem = _duplicates;
+			moves.IsChecked = true;
+			Assert.That (fast.IsEnabled, Is.False);
+			combined.IsChecked = true;
+			Assert.That (fast.IsEnabled, Is.True);
+			Assert.That (fast.IsChecked, Is.False);
+			fast.IsChecked = true;
+			combined.IsChecked = false;
+			Assert.That (fast.IsEnabled, Is.False);
+			Assert.That (fast.IsChecked, Is.False);
 			}
 		finally
 			{
