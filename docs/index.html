@@ -42,6 +42,7 @@
       <li>Review the destination paths, tick <strong>Enable moving for this session</strong>, and confirm the move. With hierarchy enabled, within-folder cleanup mirrors the source folder and Inbox cleanup mirrors the filed match's folder beneath the destination.</li>
     </ol>
     <p>Subject, sender email address and plain message text always participate in matching. By default the utility also compares sent date and time, recipients, attachments and exact formatting. Sender name and full Internet headers are optional. Flags, categories, read state and recorded replies or forwards help you choose which copy to keep. Review any scan issues before moving.</p>
+    <p>The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies the message bodies and status and handles messages that require the original reader.</p>
     <p>The progress bar advances as the utility reads message metadata and checks duplicate candidates. The status line shows the current folder and item counts.</p>
     <p class="note">Scanning is read-only. To block utility writes to a particular PST, add its full path to <code>ProtectedPstPaths</code> in <code>%LOCALAPPDATA%\PSTMessageUtility\safety.json</code> and reopen the utility. Use doubled backslashes in JSON paths. The supplied list starts empty.</p>
   </section>

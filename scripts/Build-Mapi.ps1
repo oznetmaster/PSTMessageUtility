@@ -41,7 +41,7 @@ call "$vcvars" $arch
 if errorlevel 1 exit /b %errorlevel%
 set "INCLUDE=%INCLUDE%;$($sdk.FullName)\um;$($sdk.FullName)\shared;$($sdk.FullName)\ucrt;$($sdk.FullName)\winrt"
 set "LIB=%LIB%;$sdkLib\um\$arch;$sdkLib\ucrt\$arch"
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /I"$HeadersPath" /Fo"$obj" /Fe"$exe" "$source" mapi32.lib
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /I"$HeadersPath" /Fo"$obj" /Fe"$exe" "$source" mapi32.lib bcrypt.lib
 exit /b %errorlevel%
 "@
     & $env:ComSpec /d /c $compiler

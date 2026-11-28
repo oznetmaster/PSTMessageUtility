@@ -318,7 +318,7 @@ public partial class MainWindow : Window
 			ScanResult result = await _worker.Run (() =>
 			{
 				using OutlookSession outlook = Open ();
-				return new DuplicateScanner (outlook).Scan (request, progress, token);
+				return outlook.ScanDuplicates (request, progress, token);
 			});
 			showProgress = false;
 			DisplayScan (result);

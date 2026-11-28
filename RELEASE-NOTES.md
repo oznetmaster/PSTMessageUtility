@@ -1,12 +1,11 @@
-# PSTMessageUtility 1.0.5
+# PSTMessageUtility 1.0.6
 
 **Classic Outlook for Windows only.**
 
-- **PST Utilities → Help** now offers **Help**, **Check for update**, and **About**. About shows the installed version.
-- The updater verifies the release ZIP against its published SHA-256 checksum, closes Outlook to install the update, and reopens Outlook afterward. It can remove the previous release’s unchanged program files when a package inventory is available. Clear the cleanup checkbox to keep those files.
-- Safety settings and operation journals now live in `%LOCALAPPDATA%\PSTMessageUtility`. Setup imports data from the previously registered version and preserves settings already in the shared folder.
-- **Select Inbox copies** can use a single top-level mail folder named **Inbox** in archives where Outlook supplies no designated Inbox.
+Duplicate scans now use a single Extended MAPI reader for recipients and ordinary attachments when available. Outlook supplies the candidate metadata, exact message bodies, and review status. Messages with embedded emails and other unsupported cases use the existing Outlook reader.
 
-Open the online usage and troubleshooting guide from the ribbon. [User guide](https://oznetmaster.github.io/PSTMessageUtility/)
+The matching rules and verification before moving copies remain in effect. A read-only comparison across an archive PST produced the same duplicate groups, content and status fingerprints, keeper choices, and suggested moves as v1.0.5.
 
-To install or upgrade manually, extract the ZIP and follow the README. [Installation instructions](https://github.com/oznetmaster/PSTMessageUtility#install-the-outlook-add-in)
+Update from **PST Utilities → Help → Check for update**, or extract the ZIP and follow the manual setup guide. [Installation instructions](https://github.com/oznetmaster/PSTMessageUtility#install-the-outlook-add-in)
+
+The bundled help and online user guide explain duplicate scans and cleanup. [User guide](https://oznetmaster.github.io/PSTMessageUtility/)

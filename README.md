@@ -9,13 +9,13 @@ PSTMessageUtility finds duplicate mail, helps you choose which copies to keep, a
 1. Use **classic Outlook** on an x64 Windows PC. The ZIP includes the helpers for both 32-bit and 64-bit Outlook.
 2. Download the Windows ZIP from [GitHub Releases](https://github.com/oznetmaster/PSTMessageUtility/releases/latest) and extract it to a permanent folder under your user account.
 3. Close Outlook and double-click **Install.cmd**. Setup checks for the **x64 .NET 10 Desktop Runtime** and **.NET Framework 4.8 or later**. It downloads any missing prerequisite from Microsoft and may ask for administrator approval. If prompted to restart Windows, restart and run **Install.cmd** again. Reopen Outlook after setup registers the add-in.
-4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Open **PST Utilities 	 Help 	 Help**, or select **Help** in the utility.
+4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Open **PST Utilities → Help → Help**, or select **Help** in the utility.
 
 If the ribbon is missing, check **File → Options → Add-ins → COM Add-ins → Go**. See the [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) for using the utility and troubleshooting. [Microsoft's Outlook add-in documentation](https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings)
 
 For manual or offline setup, obtain the required runtimes from Microsoft first. [x64 .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) · [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)
 
-If PowerShell blocks an installer from a trusted GitHub release because Windows marked the ZIP as downloaded, use **Properties 	 Unblock** on the ZIP, then extract it again. Managed computers may restrict scripts or add-ins. If the extracted folder moved, run **Install.cmd** from its new location.
+If PowerShell blocks an installer from a trusted GitHub release because Windows marked the ZIP as downloaded, use **Properties → Unblock** on the ZIP, then extract it again. Managed computers may restrict scripts or add-ins. If the extracted folder moved, run **Install.cmd** from its new location.
 
 ## Upgrade or uninstall
 
@@ -38,7 +38,7 @@ For a preview with sample data, run `.\PSTMessageUtility.exe --demo` from the ex
 - Review each group's keeper, source folder, flags, categories and last recorded action. Export an expandable **HTML report** for review or **JSON** for diagnostics.
 - To clean up, choose a destination in the same PST, review the proposed paths, select copies and enable moving for this session. The utility rechecks selected copies and their keepers. With folder mirroring enabled, moves are organized into corresponding folders under the destination.
 
-Scans are read-only. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. The list starts empty. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
+Scans are read-only. The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies message bodies and status and handles messages that require the original reader. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. The list starts empty. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
 
 ## Folder commands
 

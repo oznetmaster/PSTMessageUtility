@@ -33,6 +33,7 @@ try {
     dotnet publish src\PSTMessageUtility.Cli\PSTMessageUtility.Cli.csproj -c Release --no-build --no-restore -o $cli
     if($LASTEXITCODE -ne 0){throw 'CLI publish failed'}
     & (Join-Path $projectRoot 'scripts/Build-Mapi.ps1') -OutputDirectory $desktop -HeadersPath $MapiHeadersPath
+    Copy-Item -LiteralPath (Join-Path $desktop 'PSTMessageUtility.Mapi.x86.exe'),(Join-Path $desktop 'PSTMessageUtility.Mapi.x64.exe') -Destination $cli -Force
     Copy-Item -LiteralPath src\PSTMessageUtility.OutlookLauncher\bin\Release\net48\PSTMessageUtility.OutlookLauncher.dll -Destination $desktop -Force
     Copy-Item -LiteralPath scripts\Set-OutlookLauncher.ps1,scripts\Install.ps1,scripts\Install.cmd,scripts\Uninstall.cmd,scripts\Remove-PreviousVersion.ps1 -Destination $desktop -Force
     Copy-Item -LiteralPath src\PSTMessageUtility.App\safety.json -Destination (Join-Path $cli 'safety.json') -Force

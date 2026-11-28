@@ -345,7 +345,11 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		return result;
 		}
 
-	public MessageContent ReadMessage (string storeId, string messageId, MatchOptions options, CancellationToken cancellationToken)
+	public MessageContent ReadMessage (string storeId, string messageId, MatchOptions options, CancellationToken cancellationToken) =>
+		ReadMessage (storeId, messageId, options, cancellationToken, null);
+
+	private MessageContent ReadMessage (string storeId, string messageId, MatchOptions options, CancellationToken cancellationToken,
+		 NativeMessagePartsReader? partsReader)
 		{
 		cancellationToken.ThrowIfCancellationRequested ();
 		using var scope = new ComScope ();
@@ -373,68 +377,9 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 
 		dynamic accessor = scope.Own ((object)item.PropertyAccessor);
 		string? headers = options.InternetHeaders ? Optional (accessor, "0x007D001F") as string : null;
-		var recipients = new List<RecipientContent> ();
-		if (options.Recipients)
-			{
-			dynamic collection = scope.Own ((object)item.Recipients);
-			for (int i = 1; i <= (int)collection.Count; i++)
-				{
-				cancellationToken.ThrowIfCancellationRequested ();
-				using var recipientScope = new ComScope ();
-				dynamic recipient = recipientScope.Own ((object)collection.Item (i));
-				recipients.Add (new ((int)recipient.Type, (string)recipient.Address ?? "", (string)recipient.Name ?? ""));
-				}
-			}
-
-		var attachments = new List<AttachmentContent> ();
-		if (options.Attachments)
-			{
-			dynamic collection = scope.Own ((object)item.Attachments);
-			for (int i = 1; i <= (int)collection.Count; i++)
-				{
-				cancellationToken.ThrowIfCancellationRequested ();
-				using var attachmentScope = new ComScope ();
-				dynamic attachment = attachmentScope.Own ((object)collection.Item (i));
-				dynamic pa = attachmentScope.Own ((object)attachment.PropertyAccessor);
-				int method = Convert.ToInt32 (pa.GetProperty (PROP + "0x37050003"), CultureInfo.InvariantCulture);
-				string digest;
-				if (method == 1)
-					{
-					if ((int)attachment.Size <= 4 * 1024 * 1024)
-						{
-						if (pa.GetProperty (PROP + "0x37010102") is not byte[] bytes)
-							throw new NotSupportedException ("Attachment bytes are unavailable.");
-						digest = Convert.ToHexString (SHA256.HashData (bytes));
-						}
-					else
-						{
-						using var scratch = new ScratchSpace (_scratchRoot);
-						string file = scratch.NewPath (".bin");
-						attachment.SaveAsFile (file);
-						using FileStream stream = File.OpenRead (file);
-						digest = Convert.ToHexString (SHA256.HashData (stream));
-						}
-					}
-				else if (method == 5)
-					{
-					using var scratch = new ScratchSpace (_scratchRoot);
-					string file = scratch.NewPath (".msg");
-					attachment.SaveAsFile (file); // Exports a copy; never saves or changes the Outlook item.
-					digest = EmbeddedMessageReader.FingerprintFile (file, options, cancellationToken);
-					}
-				else
-					{
-					throw new NotSupportedException ($"Attachment method {method} is unsupported; external references were not accessed.");
-					}
-
-				attachments.Add (new ((string)attachment.FileName ?? "", digest,
-					 Convert.ToString (Optional (pa, "0x3712001F"), CultureInfo.InvariantCulture) ?? "",
-					 Convert.ToString (Optional (pa, "0x370E001F"), CultureInfo.InvariantCulture) ?? "", method,
-					 Optional (pa, "0x7FFE000B") is true,
-					 Optional (pa, "0x370B0003") is int position ? position : -1));
-				}
-			}
-
+		NativeMessageParts? native = partsReader?.TryRead (currentId, currentFolder, modifiedBefore, options, cancellationToken);
+		IReadOnlyList<RecipientContent> recipients = options.Recipients ? ReadRecipients (item, native?.Recipients, cancellationToken) : [];
+		IReadOnlyList<AttachmentContent> attachments = options.Attachments ? ReadAttachments (item, native?.Attachments, options, cancellationToken) : [];
 		MessageState state = ReadState (item, accessor);
 		DateTimeOffset modifiedAfter = OomDate ((DateTime)item.LastModificationTime)!.Value;
 		return modifiedBefore != modifiedAfter
@@ -442,6 +387,81 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 			: new (currentId, currentFolder, (string)item.Subject ?? "", (string)item.SenderEmailAddress ?? "", (string)item.SenderName ?? "",
 			 OomDate ((DateTime)item.SentOn), OomDate ((DateTime)item.ReceivedTime), modifiedAfter, (int)item.Size, format, text, html, rtf,
 			 headers, recipients, attachments, state);
+		}
+
+	private static IReadOnlyList<RecipientContent> ReadRecipients (object item, IReadOnlyList<RecipientContent>? native, CancellationToken cancellationToken)
+		{
+		using var scope = new ComScope ();
+		dynamic collection = scope.Own ((object)((dynamic)item).Recipients);
+		int count = (int)collection.Count;
+		if (native?.Count == count)
+			return native;
+		var recipients = new List<RecipientContent> ();
+		for (int i = 1; i <= count; i++)
+			{
+			cancellationToken.ThrowIfCancellationRequested ();
+			using var recipientScope = new ComScope ();
+			dynamic recipient = recipientScope.Own ((object)collection.Item (i));
+			recipients.Add (new ((int)recipient.Type, (string)recipient.Address ?? "", (string)recipient.Name ?? ""));
+			}
+
+		return recipients;
+		}
+
+	private IReadOnlyList<AttachmentContent> ReadAttachments (object item, IReadOnlyList<AttachmentContent>? native, MatchOptions options,
+		 CancellationToken cancellationToken)
+		{
+		using var scope = new ComScope ();
+		dynamic collection = scope.Own ((object)((dynamic)item).Attachments);
+		int count = (int)collection.Count;
+		if (native?.Count == count)
+			return native;
+		var attachments = new List<AttachmentContent> ();
+		for (int i = 1; i <= count; i++)
+			{
+			cancellationToken.ThrowIfCancellationRequested ();
+			using var attachmentScope = new ComScope ();
+			dynamic attachment = attachmentScope.Own ((object)collection.Item (i));
+			dynamic pa = attachmentScope.Own ((object)attachment.PropertyAccessor);
+			int method = Convert.ToInt32 (pa.GetProperty (PROP + "0x37050003"), CultureInfo.InvariantCulture);
+			string digest;
+			if (method == 1)
+				{
+				if ((int)attachment.Size <= 4 * 1024 * 1024)
+					{
+					if (pa.GetProperty (PROP + "0x37010102") is not byte[] bytes)
+						throw new NotSupportedException ("Attachment bytes are unavailable.");
+					digest = Convert.ToHexString (SHA256.HashData (bytes));
+					}
+				else
+					{
+					using var scratch = new ScratchSpace (_scratchRoot);
+					string file = scratch.NewPath (".bin");
+					attachment.SaveAsFile (file);
+					using FileStream stream = File.OpenRead (file);
+					digest = Convert.ToHexString (SHA256.HashData (stream));
+					}
+				}
+			else if (method == 5)
+				{
+				using var scratch = new ScratchSpace (_scratchRoot);
+				string file = scratch.NewPath (".msg");
+				attachment.SaveAsFile (file); // Exports a copy; never saves or changes the Outlook item.
+				digest = EmbeddedMessageReader.FingerprintFile (file, options, cancellationToken);
+				}
+			else
+				{
+				throw new NotSupportedException ($"Attachment method {method} is unsupported; external references were not accessed.");
+				}
+
+			attachments.Add (new ((string)attachment.FileName ?? "", digest,
+				 Convert.ToString (Optional (pa, "0x3712001F"), CultureInfo.InvariantCulture) ?? "",
+				 Convert.ToString (Optional (pa, "0x370E001F"), CultureInfo.InvariantCulture) ?? "", method,
+				 Optional (pa, "0x7FFE000B") is true,
+				 Optional (pa, "0x370B0003") is int position ? position : -1));
+			}
+
+		return attachments;
 		}
 
 	private static MessageState ReadState (dynamic item, dynamic accessor)

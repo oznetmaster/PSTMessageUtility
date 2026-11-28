@@ -7,6 +7,8 @@
 #define NOMINMAX
 #define USES_IID_IMAPIFolder
 #define USES_IID_IMAPIProp
+#define USES_IID_IMessage
+#define USES_IID_IStream
 #include <windows.h>
 #include <initguid.h>
 #include <mapix.h>
@@ -239,19 +241,21 @@ static int RunSelected(IMsgStore* store)
 }
 
 #include "EmptyContents.h"
+#include "ReadMessageParts.h"
 
 int wmain(int argc, wchar_t** argv)
 {
     try
     {
         const bool selected = argc == 4 && wcscmp(argv[1], L"selected") == 0;
+        const bool read = argc == 4 && wcscmp(argv[1], L"read-parts") == 0;
         const bool preview = argc == 6 && wcscmp(argv[1], L"preview") == 0;
         const bool move = argc == 9 && wcscmp(argv[1], L"move") == 0;
         const bool copy = argc == 9 && wcscmp(argv[1], L"copy") == 0;
         const bool emptyPreview = argc == 5 && wcscmp(argv[1], L"empty-preview") == 0;
         const bool emptyToTrash = argc == 8 && wcscmp(argv[1], L"empty-to-trash") == 0;
         const bool emptyPermanent = argc == 6 && wcscmp(argv[1], L"empty-permanent") == 0;
-        if (!preview && !move && !copy && !selected && !emptyPreview && !emptyToTrash && !emptyPermanent)
+        if (!preview && !move && !copy && !selected && !read && !emptyPreview && !emptyToTrash && !emptyPermanent)
             throw std::runtime_error("Invalid folder operation.");
         if (!*argv[2]) throw std::runtime_error("An Outlook profile is required.");
         auto storeId = Decode(argv[3]);
@@ -261,7 +265,8 @@ int wmain(int argc, wchar_t** argv)
             session.GetAddressOf()), "MAPILogonEx");
         ComPtr<IMsgStore> store;
         RequireOk(session->OpenMsgStore(0, static_cast<ULONG>(storeId.size()), EntryId(storeId), nullptr,
-            MDB_NO_DIALOG | (preview || emptyPreview ? 0 : MDB_WRITE), store.GetAddressOf()), "OpenMsgStore");
+            MDB_NO_DIALOG | (read ? MDB_NO_MAIL : preview || emptyPreview ? 0 : MDB_WRITE), store.GetAddressOf()), "OpenMsgStore");
+        if (read) return scan::Run(store.Get());
         if (selected) return RunSelected(store.Get());
         auto sourceId = Decode(argv[4]);
         if (emptyPreview || emptyToTrash || emptyPermanent)

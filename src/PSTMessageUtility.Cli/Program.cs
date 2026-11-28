@@ -96,7 +96,7 @@ internal static class Program
 				cancel.Cancel ();
 			};
 			var progress = new ConsoleProgress ();
-			ScanResult result = new DuplicateScanner (outlook).Scan (new (store, selected, destination?.Id, options), progress, cancel.Token);
+			ScanResult result = outlook.ScanDuplicates (new (store, selected, destination?.Id, options), progress, cancel.Token);
 			var after = selected.Select (f => new { f.Id, f.Path, Counts = outlook.GetCounts (f) }).Select (c => new { c.Id, c.Path, c.Counts.Items, c.Counts.Unread }).ToArray ();
 			var report = new
 				{
