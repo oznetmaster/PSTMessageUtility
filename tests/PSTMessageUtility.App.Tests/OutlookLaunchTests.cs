@@ -27,7 +27,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task RibbonLaunchSelectsAnExactParentFolderInTheRightPst ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			var launch = OutlookFolderLaunch.Parse (new OutlookFolderLaunch (_archive.StoreId, _inbox.Id).ToArguments ().Split (' '));
@@ -49,7 +49,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task MailTreeKeepsThePstRootAndMailDescendantsOfHiddenFolders ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _child.Id));
@@ -72,7 +72,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public void RibbonLaunchFromNonMailFolderPromptsForAMailFolder ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			Assert.That (async () => await Connect (window, new (_archive.StoreId, _parent.Id)),
@@ -88,7 +88,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public void StaleRibbonIdentifiersNeverFallBackToInbox ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			Assert.That (async () => await Connect (window, new (_archive.StoreId, "FF11")), Throws.InvalidOperationException.With.Message.Contains ("no longer available"));
@@ -104,7 +104,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task FolderResultsAndEligibleSelectionsSurviveAChangedDestination ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _inbox.Id));
@@ -150,7 +150,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task SelectingSuggestedCopiesKeepsTheReplyAndLeavesOtherStatusDifferencesUnchecked ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _inbox.Id));
@@ -206,7 +206,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task CrossFolderResultsShowLocationsAndDisableMoves ()
 		{
-		var window = new MainWindow (demo: false);
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _inbox.Id));

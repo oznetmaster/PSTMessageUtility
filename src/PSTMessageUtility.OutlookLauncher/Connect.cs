@@ -35,8 +35,11 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility, IRibbonCa
                   <button id="PSTMessageUtilityEmptyFolderContents" label="Empty Folder Contents" size="large"
                           imageMso="Delete" onAction="EmptyFolderContents" screentip="Empty the selected PST folder"
                           supertip="Preview the selected folder. Shift-click here or on the preview’s action button for permanent deletion." />
-                  <button id="PSTMessageUtilityHelp" label="Help" size="large" imageMso="Help"
-                          onAction="OpenHelp" screentip="Open the PSTMessageUtility user guide" />
+                  <menu id="PSTMessageUtilityHelp" label="Help" size="large" imageMso="Help">
+                    <button id="PSTMessageUtilityHelpGuide" label="Help" imageMso="Help" keytip="H" onAction="OpenHelp" />
+                    <button id="PSTMessageUtilityCheckForUpdate" label="Check for update" image="Update" keytip="U" onAction="CheckForUpdate" />
+                    <button id="PSTMessageUtilityAbout" label="About" image="About" keytip="A" onAction="ShowAbout" />
+                  </menu>
                 </group>
               </tab>
             </tabs>
@@ -49,11 +52,15 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility, IRibbonCa
 	private Bitmap? _duplicatesImage;
 	private Bitmap? _folderMoveImage;
 	private Bitmap? _folderCopyImage;
+	private Bitmap? _updateImage;
+	private Bitmap? _aboutImage;
 	public object? LoadRibbonImage (string imageName) => imageName switch
 		{
 			"DuplicateMagnifiers" => _duplicatesImage ??= RibbonImage.CreateDuplicatesIcon (),
 			"FolderMove" => _folderMoveImage ??= RibbonImage.CreateFolderMoveIcon (),
 			"FolderCopy" => _folderCopyImage ??= RibbonImage.CreateFolderCopyIcon (),
+			"Update" => _updateImage ??= RibbonImage.CreateUpdateIcon (),
+			"About" => _aboutImage ??= RibbonImage.CreateAboutIcon (),
 			_ => null
 			};
 
@@ -73,6 +80,23 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility, IRibbonCa
 		catch (Exception exception)
 			{
 			_ = MessageBox.Show (exception.Message, "PSTMessageUtility Help", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			}
+		}
+
+	public void CheckForUpdate (object control) => LaunchHelpCommand (HelpGuide.UPDATE_ARGUMENT);
+	public void ShowAbout (object control) => LaunchHelpCommand (HelpGuide.ABOUT_ARGUMENT);
+
+	private static void LaunchHelpCommand (string argument)
+		{
+		try
+			{
+			using var process = Process.Start (CreateUtilityStart (argument));
+			if (process is not null)
+				_ = AllowSetForegroundWindow ((uint)process.Id);
+			}
+		catch (Exception exception)
+			{
+			_ = MessageBox.Show (exception.Message, "PSTMessageUtility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			}
 		}
 
@@ -101,11 +125,7 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility, IRibbonCa
 			throw new InvalidOperationException ("Open a mail folder in a PST, then choose a command on PST Utilities.");
 
 		var launch = new OutlookFolderLaunch ((string)folder.StoreID, (string)folder.EntryID, moveArchitecture, copyContents, emptyContents, permanent);
-		var directory = Path.GetDirectoryName (typeof (Connect).Assembly.Location)!;
-		var executable = Path.Combine (directory, "PSTMessageUtility.exe");
-		if (!File.Exists (executable))
-			throw new FileNotFoundException ("PSTMessageUtility.exe is missing from the add-in folder. Reinstall the Outlook launcher.");
-		var start = new ProcessStartInfo (executable, launch.ToArguments ()) { UseShellExecute = false, WorkingDirectory = directory };
+		ProcessStartInfo start = CreateUtilityStart (launch.ToArguments ());
 		if (emptyContents)
 			{
 			IntPtr owner = GetForegroundWindow ();
@@ -118,6 +138,19 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility, IRibbonCa
 			}
 
 		return start;
+		}
+
+	private static ProcessStartInfo CreateUtilityStart (string arguments)
+		{
+		string directory = Path.GetDirectoryName (typeof (Connect).Assembly.Location)!;
+		string executable = Path.Combine (directory, "PSTMessageUtility.exe");
+		return !File.Exists (executable)
+			? throw new FileNotFoundException ("PSTMessageUtility.exe is missing from the add-in folder. Reinstall the Outlook launcher.")
+			: new (executable, arguments)
+				{
+				UseShellExecute = false,
+				WorkingDirectory = directory
+				};
 		}
 
 	[DllImport ("user32.dll")]

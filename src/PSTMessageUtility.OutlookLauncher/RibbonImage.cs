@@ -35,6 +35,31 @@ internal static class RibbonImage
 		return bitmap;
 		}
 
+	public static Bitmap CreateUpdateIcon ()
+		{
+		var bitmap = new Bitmap (32, 32, PixelFormat.Format32bppArgb);
+		using var graphics = Graphics.FromImage (bitmap);
+		graphics.SmoothingMode = SmoothingMode.AntiAlias;
+		using var pen = new Pen (Color.FromArgb (57, 133, 173), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+		graphics.DrawArc (pen, 5, 5, 22, 22, -40, 285);
+		graphics.DrawLines (pen, [new (22, 5), new (14, 6), new (17, 13)]);
+		return bitmap;
+		}
+
+	public static Bitmap CreateAboutIcon ()
+		{
+		var bitmap = new Bitmap (32, 32, PixelFormat.Format32bppArgb);
+		using var graphics = Graphics.FromImage (bitmap);
+		graphics.SmoothingMode = SmoothingMode.AntiAlias;
+		Color blue = Color.FromArgb (57, 133, 173);
+		using var pen = new Pen (blue, 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+		using var dot = new SolidBrush (blue);
+		graphics.DrawEllipse (pen, 4, 4, 24, 24);
+		graphics.FillEllipse (dot, 14, 9, 4, 4);
+		graphics.DrawLine (pen, 16, 16, 16, 23);
+		return bitmap;
+		}
+
 	public static Bitmap CreateDuplicatesIcon ()
 		{
 		var bitmap = new Bitmap (32, 32, PixelFormat.Format32bppArgb);

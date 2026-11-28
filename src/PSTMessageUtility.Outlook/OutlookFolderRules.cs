@@ -9,6 +9,13 @@ internal sealed record OutlookFolderSnapshot (object Reference, PstFolder Folder
 
 internal static class OutlookFolderRules
 	{
+	internal static PstFolder? FindArchiveInbox (string rootId, IEnumerable<PstFolder> folders)
+		{
+		PstFolder[] inboxes = [.. folders.Where (folder => folder.ParentId == rootId && folder.CanContainMail &&
+			folder.Name.Equals ("Inbox", StringComparison.OrdinalIgnoreCase)).Take (2)];
+		return inboxes.Length == 1 ? inboxes[0] : null;
+		}
+
 	internal static bool IsRssClass (string? containerClass) =>
 		 string.Equals (containerClass, "IPF.Note.OutlookHomepage", StringComparison.OrdinalIgnoreCase) ||
 		 containerClass?.StartsWith ("IPF.Note.OutlookHomepage.", StringComparison.OrdinalIgnoreCase) == true;

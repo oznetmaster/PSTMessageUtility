@@ -20,7 +20,7 @@ public partial class MainWindow : Window
 	private readonly OutlookStaWorker _worker = new ();
 	private readonly SafetyConfiguration _safety;
 	private readonly bool _demo;
-	private readonly string _workspace = Path.Combine (AppContext.BaseDirectory, "work");
+	private readonly string _workspace = UtilityData.DirectoryPath;
 	private IReadOnlyList<PstFolder> _folders = [];
 	private PstFolder? _source;
 	private ScanResult? _scan;
@@ -49,10 +49,10 @@ public partial class MainWindow : Window
 
 	public MainWindow (bool demo) : this (demo, null) { }
 
-	internal MainWindow (bool demo, OutlookFolderLaunch? launch)
+	internal MainWindow (bool demo, OutlookFolderLaunch? launch, SafetyConfiguration? safety = null)
 		{
 		this._demo = demo;
-		_safety = SafetyConfiguration.Load ();
+		_safety = safety ?? (demo ? new ([]) : SafetyConfiguration.Load ());
 		InitializeComponent ();
 		if (typeof (MainWindow).Assembly.GetName ().Version is { } version)
 			Title = $"{Title} {version.ToString (3)}";
@@ -522,7 +522,7 @@ public partial class MainWindow : Window
 			WritePolicy policy = _safety.Policy (EnableMovesBox.IsChecked == true);
 			var selectedIds = Rows.Where (r => r.Selected).Select (r => r.Message.Id).ToArray ();
 			CleanupPlan plan = _scan.IsCrossFolder
-				 ? CleanupPlanner.CreateInboxMoves (_scan, Inbox ?? throw new InvalidOperationException ("No default Inbox was found in this PST."), destination,
+				 ? CleanupPlanner.CreateInboxMoves (_scan, Inbox ?? throw new InvalidOperationException ("No eligible Inbox was found in this PST."), destination,
 					  selectedIds, policy, mirrorFiledFolders: PreserveFoldersBox.IsChecked == true)
 				 : CleanupPlanner.Create (_scan, destination, selectedIds, policy, PreserveFoldersBox.IsChecked == true);
 			int review = _scan.IsCrossFolder ? plan.Moves.Count (move => move.Message.StateHash != move.Keeper.StateHash)
@@ -633,7 +633,7 @@ public partial class MainWindow : Window
 		bool enabled = !protect && scopedMoves && EnableMovesBox.IsChecked == true;
 		ModeBadge.Text = _demo ? "PREVIEW · SAMPLE DATA" : enabled ? "MOVING ENABLED" : "READ-ONLY SESSION";
 		SafetyText.Text = protect ? _demo ? "Preview uses sample data. Outlook is not connected." : "This PST is protected in safety.json. Moving is blocked."
-			 : across ? Inbox is null ? "Outlook has no default Inbox for this PST. You can review and export matches. Inbox-only moves are unavailable."
+			 : across ? Inbox is null ? "This PST has no eligible Inbox. You can review and export matches. Inbox-only moves are unavailable."
 				  : "Only Inbox copies with a verified match in another folder can move."
 			 : "Moves require enabling this session, selecting copies and a same-PST folder, then confirming.";
 		}

@@ -35,6 +35,13 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		}
 	public void Dispose () => _connection.Dispose ();
 
+	public static void RequestExit ()
+		{
+		using var scope = new ComScope ();
+		dynamic application = scope.Own (ActiveOutlook.Connect ());
+		application.Quit ();
+		}
+
 	public IReadOnlyList<PstStore> GetPstStores ()
 		{
 		using var scope = new ComScope ();
@@ -79,6 +86,15 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 
 		var result = new List<PstFolder> ();
 		Walk (DescribeFolder (root, null, inboxId), inboxId, defaultOrder, UsesAlphabeticalFolderOrder (), result, 0);
+		if (inboxId is null && OutlookFolderRules.FindArchiveInbox (result[0].Id, result) is { } archiveInbox)
+			{
+			int index = result.FindIndex (folder => folder.Id == archiveInbox.Id);
+			result[index] = archiveInbox with
+				{
+				IsInbox = true
+				};
+			}
+
 		return result;
 		}
 
@@ -87,7 +103,8 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		_ = GetStore (storeId);
 		using var scope = new ComScope ();
 		dynamic store = scope.Own ((object)_session.GetStoreFromID (storeId));
-		return FindDefaultFolderId (store, 6, scope);
+		return FindDefaultFolderId (store, 6, scope)
+			?? GetFolders (storeId).FirstOrDefault (folder => folder.IsInbox)?.Id;
 		}
 
 	private static string? FindDefaultFolderId (dynamic store, int folderType, ComScope scope)

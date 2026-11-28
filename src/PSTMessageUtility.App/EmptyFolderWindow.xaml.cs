@@ -15,7 +15,7 @@ public partial class EmptyFolderWindow : Window
 	private readonly OutlookFolderLaunch _launch;
 	private readonly SafetyConfiguration _safety;
 	private readonly OutlookStaWorker _worker = new ();
-	private readonly string _workspace = Path.Combine (AppContext.BaseDirectory, "work");
+	private readonly string _workspace = UtilityData.DirectoryPath;
 	private FolderEmptyPreview? _preview;
 	private bool _busy;
 

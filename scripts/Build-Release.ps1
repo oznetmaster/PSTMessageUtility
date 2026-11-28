@@ -22,10 +22,17 @@ if (Test-Path -LiteralPath $archive) { throw "The target ZIP already exists at $
 & (Join-Path $root 'build.ps1') -OutputDirectory $staging -MapiHeadersPath $MapiHeadersPath
 $required = @('PSTMessageUtility.exe', 'PSTMessageUtility.OutlookLauncher.dll',
     'PSTMessageUtility.Mapi.x86.exe', 'PSTMessageUtility.Mapi.x64.exe',
-    'Help.html', 'safety.json', 'Install.cmd', 'Install.ps1', 'Uninstall.cmd', 'Set-OutlookLauncher.ps1', 'LICENSE')
+    'Help.html', 'safety.json', 'Install.cmd', 'Install.ps1', 'Uninstall.cmd', 'Set-OutlookLauncher.ps1', 'Remove-PreviousVersion.ps1', 'LICENSE')
 foreach ($file in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $desktop $file) -PathType Leaf)) { throw "Missing release file $file." }
 }
+
+$inventory = foreach ($file in Get-ChildItem -LiteralPath $desktop -File -Recurse | Where-Object { $_.Extension -ne '.pdb' } | Sort-Object FullName) {
+    $relative = $file.FullName.Substring($desktop.Length + 1)
+    $sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    "$sha256  $relative"
+}
+Set-Content -LiteralPath (Join-Path $desktop 'PackageFiles.sha256') -Encoding utf8 -Value $inventory
 
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $paths = Get-ChildItem -LiteralPath $desktop | Where-Object { $_.Extension -ne '.pdb' } | Select-Object -ExpandProperty FullName

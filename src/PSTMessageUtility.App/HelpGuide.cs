@@ -8,6 +8,9 @@ namespace PSTMessageUtility.App;
 
 internal static class HelpGuide
 	{
+	internal const string UPDATE_ARGUMENT = "--check-for-update";
+	internal const string ABOUT_ARGUMENT = "--about";
+
 	internal static void Open (string? directory = null)
 		{
 		string path = Path.Combine (directory ?? AppContext.BaseDirectory, "Help.html");

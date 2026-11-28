@@ -56,4 +56,10 @@ public interface IRibbonCallbacks
 	void EmptyFolderContents ([In, MarshalAs (UnmanagedType.IDispatch)] object control);
 	[DispId (6)]
 	void OpenHelp ([In, MarshalAs (UnmanagedType.IDispatch)] object control);
+
+	[DispId (7)]
+	void CheckForUpdate ([In, MarshalAs (UnmanagedType.IDispatch)] object control);
+
+	[DispId (8)]
+	void ShowAbout ([In, MarshalAs (UnmanagedType.IDispatch)] object control);
 	}

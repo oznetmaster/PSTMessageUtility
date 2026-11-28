@@ -34,7 +34,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'CLI publish failed'}
     & (Join-Path $projectRoot 'scripts/Build-Mapi.ps1') -OutputDirectory $desktop -HeadersPath $MapiHeadersPath
     Copy-Item -LiteralPath src\PSTMessageUtility.OutlookLauncher\bin\Release\net48\PSTMessageUtility.OutlookLauncher.dll -Destination $desktop -Force
-    Copy-Item -LiteralPath scripts\Set-OutlookLauncher.ps1,scripts\Install.ps1,scripts\Install.cmd,scripts\Uninstall.cmd -Destination $desktop -Force
+    Copy-Item -LiteralPath scripts\Set-OutlookLauncher.ps1,scripts\Install.ps1,scripts\Install.cmd,scripts\Uninstall.cmd,scripts\Remove-PreviousVersion.ps1 -Destination $desktop -Force
     Copy-Item -LiteralPath src\PSTMessageUtility.App\safety.json -Destination (Join-Path $cli 'safety.json') -Force
     foreach($folder in @($desktop,$cli)){
         Copy-Item -LiteralPath README.md,CHANGELOG.md,RELEASE-NOTES.md,LICENSE,THIRD-PARTY-NOTICES.txt -Destination $folder -Force

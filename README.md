@@ -9,7 +9,7 @@ PSTMessageUtility finds duplicate mail, helps you choose which copies to keep, a
 1. Use **classic Outlook** on an x64 Windows PC. The ZIP includes the helpers for both 32-bit and 64-bit Outlook.
 2. Download the Windows ZIP from [GitHub Releases](https://github.com/oznetmaster/PSTMessageUtility/releases/latest) and extract it to a permanent folder under your user account.
 3. Close Outlook and double-click **Install.cmd**. Setup checks for the **x64 .NET 10 Desktop Runtime** and **.NET Framework 4.8 or later**. It downloads any missing prerequisite from Microsoft and may ask for administrator approval. If prompted to restart Windows, restart and run **Install.cmd** again. Reopen Outlook after setup registers the add-in.
-4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Select **Help** on the ribbon or in the utility for the full guide.
+4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Open **PST Utilities 	 Help 	 Help**, or select **Help** in the utility.
 
 If the ribbon is missing, check **File → Options → Add-ins → COM Add-ins → Go**. See the [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) for using the utility and troubleshooting. [Microsoft's Outlook add-in documentation](https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings)
 
@@ -19,8 +19,9 @@ If PowerShell blocks an installer from a trusted GitHub release because Windows 
 
 ## Upgrade or uninstall
 
-- To upgrade, close Outlook and PSTMessageUtility, then extract the new ZIP into a new permanent folder. Copy your previous `safety.json` into that folder if you configured protected PST paths. Run the new **Install.cmd** and open Outlook again. Keep the old folder if you need its journals. The main utility window shows the running version in its title bar.
-- To uninstall, close Outlook and PSTMessageUtility and run **Uninstall.cmd** from the registered folder. The script removes the current user's add-in registration. You can then archive or remove the extracted files and journals.
+- To upgrade, close Outlook and PSTMessageUtility, then extract the new ZIP into a new permanent folder. Run the new **Install.cmd** and open Outlook again. Setup copies existing safety settings and journals from the previously registered installation into `%LOCALAPPDATA%\PSTMessageUtility`. Subsequent versions use that shared folder. The main utility window shows the running version in its title bar.
+- From the ribbon, use **Help → Check for update** to check GitHub and install an available release. Save any drafts first so Outlook can close and reopen during the update. When the previous release has a package inventory, cleanup is selected by default and removes its unchanged program files after the updater closes. Clear the checkbox to keep those files.
+- To uninstall, close Outlook and PSTMessageUtility and run **Uninstall.cmd** from the registered folder. The script removes the current user's add-in registration. You can then archive or remove the extracted program folder. User data is stored in the shared folder.
 
 ## Run the duplicate finder standalone
 
@@ -37,7 +38,7 @@ For a preview with sample data, run `.\PSTMessageUtility.exe --demo` from the ex
 - Review each group's keeper, source folder, flags, categories and last recorded action. Export an expandable **HTML report** for review or **JSON** for diagnostics.
 - To clean up, choose a destination in the same PST, review the proposed paths, select copies and enable moving for this session. The utility rechecks selected copies and their keepers. With folder mirroring enabled, moves are organized into corresponding folders under the destination.
 
-Scans are read-only. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in the installed `safety.json`. The list starts empty. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
+Scans are read-only. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. The list starts empty. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
 
 ## Folder commands
 

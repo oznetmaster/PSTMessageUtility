@@ -12,6 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
+using PSTMessageUtility.Outlook;
+
 namespace PSTMessageUtility.App;
 
 public partial class App : Application
@@ -20,6 +22,29 @@ public partial class App : Application
 		{
 		RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 		base.OnStartup (e);
+		if (e.Args is [HelpGuide.ABOUT_ARGUMENT or HelpGuide.UPDATE_ARGUMENT])
+			{
+			var helpWindow = new HelpWindow (e.Args[0] == HelpGuide.UPDATE_ARGUMENT);
+			MainWindow = helpWindow;
+			helpWindow.Show ();
+			return;
+			}
+
+		if (e.Args is ["--migrate-data", var previousDirectory])
+			{
+			try
+				{
+				UtilityData.MigrateFrom (previousDirectory);
+				Shutdown ();
+				}
+			catch (Exception)
+				{
+				Shutdown (1);
+				}
+
+			return;
+			}
+
 		OutlookFolderLaunch? launch;
 		try
 			{

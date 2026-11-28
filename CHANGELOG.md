@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5
+
+- Support selecting Inbox copies in archives with a single top-level Inbox mail folder when Outlook supplies no default Inbox.
+- Add **Help**, **Check for update**, and **About** to the Outlook ribbon Help menu.
+- Verify and install GitHub release packages, close and reopen Outlook, s’s program files.
+- Store safety settings and journals in a shared per-user folder and migrate data from the previously registered installation.
+
 ## 1.0.3
 
 - Show the running version in the main window's title bar.

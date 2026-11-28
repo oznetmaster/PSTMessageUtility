@@ -11,7 +11,7 @@ public sealed record SafetyConfiguration (string[] ProtectedPstPaths)
 	{
 	public static SafetyConfiguration Load (string? file = null)
 		{
-		file ??= Path.Combine (AppContext.BaseDirectory, "safety.json");
+		file ??= UtilityData.EnsureSafetyFile ();
 		if (!File.Exists (file))
 			return new ([]);
 		SafetyConfiguration result = JsonSerializer.Deserialize<SafetyConfiguration> (File.ReadAllText (file))

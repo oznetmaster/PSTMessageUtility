@@ -106,4 +106,22 @@ if ((Install-Prerequisites) -eq 3010) {
     Write-Host 'The runtime requires a Windows restart. Restart Windows, then run Install.cmd again to finish.'
     exit 3010
 }
+# Use the currently registered installation as the source for any pre-updater settings and journals.
+$previousDirectory = $PSScriptRoot
+$classKey = 'HKCU:\Software\Classes\CLSID\{1B22FDA0-BD15-46FA-A438-C68D7A2AC632}\InprocServer32'
+$previous = (Get-ItemProperty -LiteralPath $classKey -Name CodeBase -ErrorAction SilentlyContinue).CodeBase
+if ($previous) {
+    $uri = [uri]$previous
+    if ($uri.IsFile -and (Test-Path -LiteralPath $uri.LocalPath -PathType Leaf)) {
+        $previousDirectory = Split-Path -Parent $uri.LocalPath
+    }
+}
+$migration = Start-Process -FilePath (Join-Path $PSScriptRoot 'PSTMessageUtility.exe') `
+    -ArgumentList ('--migrate-data "' + $previousDirectory + '"') -WindowStyle Hidden -Wait -PassThru
+try {
+    if ($migration.ExitCode -ne 0) {
+        throw 'Could not migrate safety settings and journals. Check safety.json and access to %LOCALAPPDATA%\PSTMessageUtility, then run setup again.'
+    }
+} finally { $migration.Dispose() }
+
 & $register

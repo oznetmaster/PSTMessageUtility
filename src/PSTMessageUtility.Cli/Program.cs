@@ -48,7 +48,7 @@ internal static class Program
 				return 0;
 				}
 
-			string scratch = Path.Combine (AppContext.BaseDirectory, "work", "scratch");
+			string scratch = Path.Combine (UtilityData.DirectoryPath, "scratch");
 			if (args[0] == "integration-test")
 				{
 				string root = Value ("--root") ?? throw new ArgumentException ("--root is required.");

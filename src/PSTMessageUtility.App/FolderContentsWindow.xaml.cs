@@ -16,7 +16,7 @@ public partial class FolderContentsWindow : Window
 	private readonly OutlookStaWorker _worker = new ();
 	private readonly OutlookFolderLaunch _launch;
 	private readonly SafetyConfiguration _safety;
-	private readonly string _workspace = Path.Combine (AppContext.BaseDirectory, "work");
+	private readonly string _workspace = UtilityData.DirectoryPath;
 	private PstStore? _store;
 	private FolderContentsPreview? _preview;
 	private bool _busy;
