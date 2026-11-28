@@ -14,7 +14,7 @@ Validate Outlook integration on a test Windows account with classic Outlook and 
 2. Scan a test Inbox and run **Compare across PST**. Review the keeper, folder columns, report and proposed destinations. Move a verified test copy and reconcile both folders.
 3. Scan a folder tree with uneven candidate counts. Verify that the checking phase advances by candidates checked across the selected folders.
 4. Use **Scan and Move** on synthetic duplicates with Full recheck and Fast recheck. Check the expected destination, confirmed move count, and journal. Simulate a relocated keeper on the disposable PST and verify that Fast recheck stops the affected batch.
-5. Use **Undo from journal** to restore one selected message, then select the remaining copies by folder. Reconcile the original and destination counts, and reopen the journal to verify it offers only eligible remaining moves.
+5. Use **Undo from journal** to restore one selected message, then select the remaining copies by folder. Reconcile the original and destination counts. Reopen the utility and verify the button enables for the same PST with moving enabled and pending moves from the earlier session. Check that another PST with no restorable moves and a journal whose moves have all been restored leave the button disabled.
 6. Preview and compare counts before and after moving or copying test folder contents.
 7. Empty a test parent in recoverable mode, then test permanent mode on a separate disposable folder with direct items and nested subfolders. Check that each parent survives, that recoverable contents reach Deleted Items and that permanent deletion leaves Deleted Items unchanged.
 8. Close Outlook and run **Uninstall.cmd**. Reopen Outlook and check that the tab is gone.

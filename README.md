@@ -40,7 +40,7 @@ For a preview with sample data, run `.\PSTMessageUtility.exe --demo` from the ex
 
 - The progress bar counts candidates across included folders, then advances as each candidate is checked.
 - For one-step cleanup, choose a destination, enable moving for the session, and select **Move suggested copies after scanning**. The default **Full recheck** rereads each pair before moving. Optional **Fast recheck** checks both messages' folder locations and can miss edits made in place after the scan.
-- Choose **Undo from journal** to preview confirmed moves and restore selected messages to their original folders. Filter by original or destination folder to restore a set of messages.
+- **Undo from journal** is available when moving is enabled and a confirmed move for the selected PST can still be restored, including from an earlier session. Use it to preview confirmed moves and restore selected messages to their original folders. Filter by original or destination folder to restore a set of messages.
 
 Ordinary scans are read-only. The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies message bodies and status and handles messages that require the original reader. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in the shared `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. Setup migrates and removes copies beside older program files. A new settings file starts with an empty list. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
 

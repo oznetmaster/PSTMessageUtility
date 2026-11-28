@@ -147,8 +147,9 @@ public sealed class OutlookLaunchTests
 			}
 		}
 
-	[Test]
-	public async Task SelectingSuggestedCopiesKeepsTheReplyAndLeavesOtherStatusDifferencesUnchecked ()
+	[TestCase (102)]
+	[TestCase (104)]
+	public async Task SelectingSuggestedCopiesKeepsTheReplyOrForwardAndLeavesOtherStatusDifferencesUnchecked (int lastAction)
 		{
 		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
 		try
@@ -157,7 +158,7 @@ public sealed class OutlookLaunchTests
 			DateTimeOffset stamp = DateTimeOffset.UtcNow;
 			MessageState repliedState = MessageState.Empty with
 				{
-				LastVerb = 102,
+				LastVerb = lastAction,
 				LastVerbUtc = stamp
 				};
 			MessageState openState = MessageState.Empty with
@@ -206,7 +207,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task CrossFolderResultsShowLocationsAndDisableMoves ()
 		{
-		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]), checkUndoAvailability: (_, _) => Task.FromResult (false));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _inbox.Id));
@@ -283,7 +284,7 @@ public sealed class OutlookLaunchTests
 	[Test]
 	public async Task FastRecheckRequiresAnExplicitScanAndMoveOptIn ()
 		{
-		var window = new MainWindow (demo: false, launch: null, safety: new ([]));
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]), checkUndoAvailability: (_, _) => Task.FromResult (false));
 		try
 			{
 			await Connect (window, new (_archive.StoreId, _inbox.Id));
@@ -301,6 +302,50 @@ public sealed class OutlookLaunchTests
 			combined.IsChecked = false;
 			Assert.That (fast.IsEnabled, Is.False);
 			Assert.That (fast.IsChecked, Is.False);
+			}
+		finally
+			{
+			Close (window);
+			}
+		}
+
+	[Test]
+	public async Task UndoButtonWaitsForRestorableMovesAndDiscardsAnOldCheck ()
+		{
+		var pending = new TaskCompletionSource<bool> (TaskCreationOptions.RunContinuationsAsynchronously);
+		int checks = 0;
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]), checkUndoAvailability: (store, _) =>
+		{
+			Assert.That (store, Is.SameAs (_archive));
+			checks++;
+			return pending.Task;
+		});
+		try
+			{
+			await Connect (window, new (_archive.StoreId, _inbox.Id));
+			var undo = (Button)window.FindName ("UndoMoveButton");
+			var moves = (CheckBox)window.FindName ("EnableMovesBox");
+			Assert.That (undo.IsEnabled, Is.False);
+			Assert.That (checks, Is.Zero);
+			moves.IsChecked = true;
+			Task refresh = window.RefreshUndoAvailabilityAsync ();
+			Assert.That (undo.IsEnabled, Is.False);
+			pending.SetResult (true);
+			await refresh;
+			Assert.That (undo.IsEnabled, Is.True);
+
+			pending = new (TaskCreationOptions.RunContinuationsAsynchronously);
+			refresh = window.RefreshUndoAvailabilityAsync ();
+			pending.SetResult (false);
+			await refresh;
+			Assert.That (undo.IsEnabled, Is.False);
+
+			pending = new (TaskCreationOptions.RunContinuationsAsynchronously);
+			refresh = window.RefreshUndoAvailabilityAsync ();
+			moves.IsChecked = false;
+			pending.SetResult (true);
+			await refresh;
+			Assert.That (undo.IsEnabled, Is.False);
 			}
 		finally
 			{

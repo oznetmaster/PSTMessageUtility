@@ -51,7 +51,7 @@ public static class ContentMatching
 		 Fingerprint (message, options), StateHash (message.State), message.State);
 
 	public static ReviewedMessage SuggestKeeper (IEnumerable<ReviewedMessage> messages) => messages
-		 .OrderByDescending (m => m.State.LastVerb is 102 or 103 or 104)
+		 .OrderByDescending (m => IsReplyOrForward (m.State.LastVerb))
 		 .ThenByDescending (m => m.State.FlagStatus != 0 || m.State.MarkedAsTask)
 		 .ThenByDescending (m => m.State.Categories.Length)
 		 .ThenByDescending (m => m.State.ReminderSet)
@@ -68,17 +68,19 @@ public static class ContentMatching
 		if (copy.StateHash == keeper.StateHash)
 			return true;
 
-		bool copyHasNoRecordedReply = copy.State.LastVerb == 0 || (copy.State.LastVerb is null && copy.State.LastVerbUtc is null);
-		if (keeper.State.LastVerb is not (102 or 103) || !copyHasNoRecordedReply)
+		bool copyHasNoRecordedResponse = copy.State.LastVerb == 0 || (copy.State.LastVerb is null && copy.State.LastVerbUtc is null);
+		if (!IsReplyOrForward (keeper.State.LastVerb) || !copyHasNoRecordedResponse)
 			return false;
 
-		MessageState copyStateWithReply = copy.State with
+		MessageState copyStateWithKeeperAction = copy.State with
 			{
 			LastVerb = keeper.State.LastVerb,
 			LastVerbUtc = keeper.State.LastVerbUtc
 			};
-		return StateHash (copyStateWithReply) == keeper.StateHash;
+		return StateHash (copyStateWithKeeperAction) == keeper.StateHash;
 		}
+
+	private static bool IsReplyOrForward (int? action) => action is 102 or 103 or 104;
 
 	private static string? Stamp (DateTimeOffset? value) => value?.UtcTicks.ToString (System.Globalization.CultureInfo.InvariantCulture);
 	}

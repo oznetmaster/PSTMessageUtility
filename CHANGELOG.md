@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10
+
+- Include an otherwise matching copy in **Select suggested copies** and **Scan and Move** when the keeper preserves a recorded forward.
+- Enable **Undo from journal** only when moving is enabled and the selected PST has a confirmed move that can still be restored. The check includes journals from earlier sessions.
+
 ## 1.0.9
 
 - Count duplicate candidates across all included folders before checking them. The checking phase advances by candidates checked.

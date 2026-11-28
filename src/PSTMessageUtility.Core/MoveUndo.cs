@@ -12,6 +12,37 @@ public sealed record MoveUndoResult (int Restored, int Skipped, bool Cancelled, 
 
 public sealed class MoveUndo (IMessageMover mover, WritePolicy policy)
 	{
+	public bool HasRestorableMoves (PstStore store, string journalDirectory, CancellationToken token)
+		{
+		if (!Directory.Exists (journalDirectory))
+			return false;
+		VerifyStore (store);
+		foreach (string path in Directory.EnumerateFiles (journalDirectory, "moves-*.jsonl").OrderDescending (StringComparer.OrdinalIgnoreCase))
+			{
+			token.ThrowIfCancellationRequested ();
+			MoveEvent[] confirmed;
+			try
+				{
+				if ((File.GetAttributes (path) & FileAttributes.ReadOnly) != 0)
+					continue;
+				confirmed = ReadConfirmed (store, path, token, out _);
+				}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
+				{
+				continue;
+				}
+
+			foreach (MoveEvent move in confirmed)
+				{
+				token.ThrowIfCancellationRequested ();
+				if (FindMove (store, move, readSubject: false) is not null)
+					return true;
+				}
+			}
+
+		return false;
+		}
+
 	public MoveUndoPreview Preview (PstStore store, string journalPath, CancellationToken token)
 		{
 		VerifyStore (store);
@@ -115,13 +146,16 @@ public sealed class MoveUndo (IMessageMover mover, WritePolicy policy)
 		foreach (string line in File.ReadLines (journalPath))
 			{
 			token.ThrowIfCancellationRequested ();
-			if (!string.IsNullOrWhiteSpace (line))
-				events.Add (JsonSerializer.Deserialize<MoveEvent> (line) ?? throw new InvalidDataException ("The move journal contains an empty entry."));
+			if (string.IsNullOrWhiteSpace (line))
+				continue;
+			MoveEvent entry = JsonSerializer.Deserialize<MoveEvent> (line) ?? throw new InvalidDataException ("The move journal contains an empty entry.");
+			if (entry.StoreId != store.StoreId || string.IsNullOrWhiteSpace (entry.PstPath) ||
+				 !PstPaths.Equivalent (entry.PstPath, store.FilePath) || (events.Count > 0 && entry.PlanId != events[0].PlanId))
+				throw new InvalidDataException ("Choose a move journal for the currently selected PST.");
+			events.Add (entry);
 			}
 
-		if (events.Count == 0 || events.Select (entry => entry.PlanId).Distinct ().Count () != 1 ||
-			 events.Any (entry => entry.StoreId != store.StoreId || string.IsNullOrWhiteSpace (entry.PstPath) ||
-			 !PstPaths.Equivalent (entry.PstPath, store.FilePath)))
+		if (events.Count == 0)
 			throw new InvalidDataException ("Choose a move journal for the currently selected PST.");
 
 		unavailable = 0;

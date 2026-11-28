@@ -19,16 +19,19 @@ public partial class MainWindow : Window
 	{
 	private readonly OutlookStaWorker _worker = new ();
 	private readonly SafetyConfiguration _safety;
+	private readonly Func<PstStore, CancellationToken, Task<bool>> _checkUndoAvailability;
 	private readonly bool _demo;
 	private readonly string _workspace = UtilityData.DirectoryPath;
 	private IReadOnlyList<PstFolder> _folders = [];
 	private PstFolder? _source;
 	private ScanResult? _scan;
 	private CancellationTokenSource? _cancellation;
+	private CancellationTokenSource? _undoCheck;
 	private readonly bool _ready;
 	private bool _busy;
 	private bool _updatingRows;
 	private bool _moving;
+	private bool _undoAvailable;
 
 	public ObservableCollection<ResultRow> Rows { get; } = [];
 	private PstStore? Store => StoreBox.SelectedItem as PstStore;
@@ -49,16 +52,19 @@ public partial class MainWindow : Window
 
 	public MainWindow (bool demo) : this (demo, null) { }
 
-	internal MainWindow (bool demo, OutlookFolderLaunch? launch, SafetyConfiguration? safety = null)
+	internal MainWindow (bool demo, OutlookFolderLaunch? launch, SafetyConfiguration? safety = null,
+		 Func<PstStore, CancellationToken, Task<bool>>? checkUndoAvailability = null)
 		{
 		this._demo = demo;
 		_safety = safety ?? (demo ? new ([]) : SafetyConfiguration.Load ());
+		_checkUndoAvailability = checkUndoAvailability ?? CheckUndoAvailabilityAsync;
 		InitializeComponent ();
 		if (typeof (MainWindow).Assembly.GetName ().Version is { } version)
 			Title = $"{Title} {version.ToString (3)}";
 
 		DataContext = this;
 		_ready = true;
+		Activated += (_, _) => _ = RefreshUndoAvailabilityAsync ();
 		Closing += (_, args) =>
 		{
 			if (!_moving)
@@ -69,6 +75,7 @@ public partial class MainWindow : Window
 		Closed += (_, _) =>
 		{
 			_cancellation?.Cancel ();
+			ResetUndoAvailability ();
 			_worker.Dispose ();
 		};
 		if (demo)
@@ -249,6 +256,7 @@ public partial class MainWindow : Window
 			{
 			UpdateSafety ();
 			UpdateButtons ();
+			_ = RefreshUndoAvailabilityAsync ();
 			}
 		}
 	private MatchOptions Options () => new (RecipientsBox.IsChecked == true, AttachmentsBox.IsChecked == true, SentBox.IsChecked == true,
@@ -325,7 +333,7 @@ public partial class MainWindow : Window
 				 ? "Fast recheck uses the scan's content and status. Before moving, it checks only that both messages are still in their expected folders. Edits made in place after the scan can go undetected."
 				 : "Full recheck reads both messages again before moving.";
 			string confirmation = $"Scan {scope} and move {selection} to:\n{target.Path}\n\n" +
-				 $"The scan selects copies with matching status or a reply preserved on the keeper.\n\n{recheck}\n\nAn undo journal will be saved. Continue?";
+				 $"The scan selects copies with matching status or a reply or forward preserved on the keeper.\n\n{recheck}\n\nAn undo journal will be saved. Continue?";
 			if (MessageBox.Show (this, confirmation, "Confirm scan and move", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 			journalPath = NewMoveJournalPath (Guid.NewGuid ());
@@ -489,7 +497,7 @@ public partial class MainWindow : Window
 			 : "Preserve original folder hierarchy below this destination";
 		MoveColumn.Visibility = DestinationColumn.Visibility = !across || Rows.Any (r => r.InboxMove is not null) ? Visibility.Visible : Visibility.Collapsed;
 		SuggestButton.Content = across ? "Select Inbox copies" : "Select suggested copies";
-		SuggestButton.ToolTip = across ? null : "Selects copies with matching status and copies whose only difference is a reply preserved on the keeper.";
+		SuggestButton.ToolTip = across ? null : "Selects copies with matching status and copies whose only difference is a reply or forward preserved on the keeper.";
 		KeepButton.Visibility = across ? Visibility.Collapsed : Visibility.Visible;
 		PstFolder? previous = _scan?.ExcludedDestinationId is { } excluded && excluded != Destination?.Id
 			 ? _folders.FirstOrDefault (folder => folder.Id == excluded) : null;
@@ -651,7 +659,7 @@ public partial class MainWindow : Window
 
 	private async void UndoMove_Click (object sender, RoutedEventArgs e)
 		{
-		if (_busy || _demo || Store is not { } store || EnableMovesBox.IsChecked != true)
+		if (!UndoMoveButton.IsEnabled || Store is not { } store)
 			return;
 		WritePolicy policy = _safety.Policy (true);
 		if (policy.IsProtected (store.FilePath))
@@ -747,6 +755,52 @@ public partial class MainWindow : Window
 			}
 		}
 
+	private Task<bool> CheckUndoAvailabilityAsync (PstStore store, CancellationToken token)
+		{
+		string journals = Path.Combine (_workspace, "journals");
+		if (!Directory.Exists (journals))
+			return Task.FromResult (false);
+		return _worker.Run (() =>
+		{
+			token.ThrowIfCancellationRequested ();
+			using OutlookSession outlook = Open ();
+			return new MoveUndo (outlook, _safety.Policy ()).HasRestorableMoves (store, journals, token);
+		});
+		}
+
+	internal async Task RefreshUndoAvailabilityAsync ()
+		{
+		ResetUndoAvailability ();
+		if (_busy || _demo || Store is not { } store || EnableMovesBox.IsChecked != true || _safety.Policy ().IsProtected (store.FilePath))
+			return;
+		using var check = new CancellationTokenSource ();
+		_undoCheck = check;
+		try
+			{
+			bool available = await _checkUndoAvailability (store, check.Token);
+			if (_undoCheck == check && Store == store)
+				UndoMoveButton.IsEnabled = _undoAvailable = available;
+			}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or
+			 System.Runtime.InteropServices.COMException or OperationCanceledException)
+			{
+			// An unavailable PST or journal leaves the action disabled until the next refresh.
+			}
+		finally
+			{
+			if (_undoCheck == check)
+				_undoCheck = null;
+			}
+		}
+
+	private void ResetUndoAvailability ()
+		{
+		CancellationTokenSource? previous = _undoCheck;
+		_undoCheck = null;
+		previous?.Cancel ();
+		UndoMoveButton.IsEnabled = _undoAvailable = false;
+		}
+
 	internal void DisplayMoveProgress (CleanupProgress progress)
 		{
 		MoveProgressBar.Maximum = progress.Total;
@@ -789,6 +843,7 @@ public partial class MainWindow : Window
 		ScanProgress.Value = 0;
 		UpdateSafety ();
 		UpdateButtons ();
+		_ = RefreshUndoAvailabilityAsync ();
 		}
 	private void UpdateSafety ()
 		{
@@ -823,7 +878,7 @@ public partial class MainWindow : Window
 			FastScanAndMoveBox.IsChecked = false;
 		ScanButton.Content = auto ? "Scan and move" : "Scan folder";
 		AcrossFoldersButton.Content = auto ? "Compare and move" : "Compare across PST";
-		UndoMoveButton.IsEnabled = !_busy && canMove;
+		UndoMoveButton.IsEnabled = !_busy && canMove && _undoAvailable;
 		int selectedCount = Rows.Count (r => r.Selected);
 		MoveButton.IsEnabled = reviewable && canMove && Destination is not null && selectedCount > 0;
 		MoveButton.Content = selectedCount > 0 ? $"Move {selectedCount} selected copies" : "Move selected copies";

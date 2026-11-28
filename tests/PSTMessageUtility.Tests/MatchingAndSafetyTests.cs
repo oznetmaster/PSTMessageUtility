@@ -397,7 +397,9 @@ public sealed class MatchingAndSafetyTests
 	[TestCase (102, 0)]
 	[TestCase (102, null)]
 	[TestCase (103, 0)]
-	public void SuggestionKeepsTheReplyAndSelectsTheOtherCopy (int replyAction, int? copyAction)
+	[TestCase (104, 0)]
+	[TestCase (104, null)]
+	public void SuggestionKeepsTheReplyOrForwardAndSelectsTheOtherCopy (int keeperAction, int? copyAction)
 		{
 		MessageContent copy = Message ("copy") with
 			{
@@ -411,7 +413,7 @@ public sealed class MatchingAndSafetyTests
 			{
 			State = MessageState.Empty with
 				{
-				LastVerb = replyAction,
+				LastVerb = keeperAction,
 				LastVerbUtc = _stamp.AddHours (1)
 				}
 			};
@@ -711,21 +713,33 @@ public sealed class MatchingAndSafetyTests
 			MoveEvent Entry (string id) => new (plan, Guid.NewGuid (), "BeforeMove", _stamp, _store.StoreId, _store.FilePath,
 				 id, _inbox.Id, _target.Id, null, "content");
 			MoveEvent confirmed = Entry ("confirmed"), uncertain = Entry ("uncertain");
+			MoveEvent foreign = Entry ("confirmed") with { StoreId = "other", PstPath = @"C:\Fixtures\Other.pst" };
+			new JsonLineMoveJournal (Path.Combine (work.FullName, "moves-foreign.jsonl"))
+				 .AppendBatch ([foreign, foreign with { Stage = "Moved", MovedId = "confirmed" }]);
+			File.WriteAllText (Path.Combine (work.FullName, "moves-unreadable.jsonl"), "{");
+			var undo = new MoveUndo (box, Writable ());
+			Assert.That (undo.HasRestorableMoves (_store, work.FullName, CancellationToken.None), Is.False);
+
 			var journal = new JsonLineMoveJournal (path);
 			journal.AppendBatch ([confirmed, confirmed with { Stage = "Moved", MovedId = "confirmed" },
 				 uncertain, uncertain with { Stage = "NeedsInspection" }]);
-			var undo = new MoveUndo (box, Writable ());
+			Assert.That (undo.HasRestorableMoves (_store, work.FullName, CancellationToken.None), Is.True);
 			MoveUndoPreview preview = undo.Preview (_store, path, CancellationToken.None);
 			Assert.That (preview.Moves.Select (move => move.Entry.MovedId), Is.EqualTo (new[] { "confirmed" }));
 			Assert.That (preview.Unavailable, Is.EqualTo (1));
 			Assert.That (() => new MoveUndo (box, new (false, [])).Execute (preview, null, CancellationToken.None),
 				 Throws.InvalidOperationException.With.Message.Contains ("read-only"));
 			box.Messages["confirmed"] = box.Messages["confirmed"] with { FolderId = _inbox.Id };
+			Assert.That (undo.HasRestorableMoves (_store, work.FullName, CancellationToken.None), Is.False);
 			MoveUndoResult result = undo.Execute (preview, null, CancellationToken.None);
 			Assert.That (result.Restored, Is.Zero);
 			Assert.That (result.Skipped, Is.EqualTo (1));
 			Assert.That (box.MoveCalls, Is.Zero);
 			Assert.That (File.ReadAllLines (path), Has.Length.EqualTo (4));
+			journal.AppendBatch ([confirmed with { Stage = "BeforeUndo", MovedId = "confirmed" },
+				 confirmed with { Stage = "Undone", MovedId = "restored" }]);
+			box.Messages["confirmed"] = box.Messages["confirmed"] with { FolderId = _target.Id };
+			Assert.That (undo.HasRestorableMoves (_store, work.FullName, CancellationToken.None), Is.False);
 			}
 		finally
 			{
