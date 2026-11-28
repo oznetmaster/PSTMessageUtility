@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Use software rendering for the utility windows to prevent blank windows on affected Windows graphics configurations, including the RemotePC setup where the problem was reproduced.
+- Show scan progress as metadata batches are read and duplicate candidates are checked.
+- Adopt the shared C# .editorconfig and format the solution to match it.
+
 ## 1.0.1
 
 - Install.cmd checks for the required Microsoft runtimes and installs missing prerequisites before registering the Outlook add-in.

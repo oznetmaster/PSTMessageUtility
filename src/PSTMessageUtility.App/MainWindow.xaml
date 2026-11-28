@@ -46,7 +46,7 @@
         </Border>
         <Grid Grid.Row="3" Margin="0,0,0,8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel><TextBlock x:Name="SummaryText" Text="Connect to Outlook and choose a source folder." FontWeight="SemiBold" VerticalAlignment="Center"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="SuggestButton" Content="Select suggested copies" Click="Suggest_Click" IsEnabled="False" Padding="10,5"/><Button x:Name="KeepButton" Content="Keep selected copy" Click="Keep_Click" IsEnabled="False" Padding="10,5"/><Button x:Name="ExportButton" Content="Export report" Click="Export_Click" IsEnabled="False" Padding="10,5"/></StackPanel></DockPanel>
-          <ProgressBar x:Name="ScanProgress" Grid.Row="1" Height="3" Margin="0,8,0,0" Foreground="#176B65" Visibility="Collapsed"/>
+          <ProgressBar x:Name="ScanProgress" Grid.Row="1" Height="6" AutomationProperties.Name="Scan progress" Margin="0,8,0,0" Foreground="#176B65" Visibility="Collapsed"/>
         </Grid>
         <DataGrid x:Name="ResultsGrid" Grid.Row="4" ItemsSource="{Binding Rows}" SelectionChanged="Result_Changed" AutomationProperties.AutomationId="DuplicateResults">
           <DataGrid.RowStyle><Style TargetType="DataGridRow"><Style.Triggers><DataTrigger Binding="{Binding IsKeeper}" Value="True"><Setter Property="Background" Value="#EEF6F2"/></DataTrigger></Style.Triggers></Style></DataGrid.RowStyle>

@@ -7,13 +7,13 @@ using System.IO;
 namespace PSTMessageUtility.App;
 
 internal static class HelpGuide
-{
-    internal static void Open(string? directory = null)
-    {
-        string path = Path.Combine(directory ?? AppContext.BaseDirectory, "Help.html");
-        if (!File.Exists(path))
-            throw new FileNotFoundException("Help.html is missing. Extract the complete PSTMessageUtility package.");
+	{
+	internal static void Open (string? directory = null)
+		{
+		string path = Path.Combine (directory ?? AppContext.BaseDirectory, "Help.html");
+		if (!File.Exists (path))
+			throw new FileNotFoundException ("Help.html is missing. Extract the complete PSTMessageUtility package.");
 
-        using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-    }
-}
+		using var process = Process.Start (new ProcessStartInfo (path) { UseShellExecute = true });
+		}
+	}

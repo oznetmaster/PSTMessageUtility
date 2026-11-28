@@ -5,19 +5,22 @@ namespace PSTMessageUtility.Outlook;
 
 /// <summary>Temporary attachment exports only; filenames never come from email content.</summary>
 internal sealed class ScratchSpace : IDisposable
-{
-    private readonly string directory;
-    public ScratchSpace(string root)
-    {
-        directory = Path.Combine(Path.GetFullPath(root), Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-    }
-    public string NewPath(string suffix) => Path.Combine(directory, Guid.NewGuid().ToString("N") + suffix);
-    public void Dispose()
-    {
-        // This is the exact GUID directory created above, never a message-supplied or configured parent path.
-        try { Directory.Delete(directory, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-    }
-}
+	{
+	private readonly string _directory;
+	public ScratchSpace (string root)
+		{
+		_directory = Path.Combine (Path.GetFullPath (root), Guid.NewGuid ().ToString ("N"));
+		_ = Directory.CreateDirectory (_directory);
+		}
+	public string NewPath (string suffix) => Path.Combine (_directory, Guid.NewGuid ().ToString ("N") + suffix);
+	public void Dispose ()
+		{
+		// This is the exact GUID directory created above, never a message-supplied or configured parent path.
+		try
+			{
+			Directory.Delete (_directory, recursive: true);
+			}
+		catch (IOException) { }
+		catch (UnauthorizedAccessException) { }
+		}
+	}
