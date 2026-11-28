@@ -12,8 +12,16 @@ internal static class OutlookFolderRules
 	internal static PstFolder? FindArchiveInbox (string rootId, IEnumerable<PstFolder> folders)
 		{
 		PstFolder[] inboxes = [.. folders.Where (folder => folder.ParentId == rootId && folder.CanContainMail &&
-			folder.Name.Equals ("Inbox", StringComparison.OrdinalIgnoreCase)).Take (2)];
+			folder.Name.Trim ().Equals ("Inbox", StringComparison.OrdinalIgnoreCase)).Take (2)];
 		return inboxes.Length == 1 ? inboxes[0] : null;
+		}
+
+	internal static PstFolder? ResolveInbox (string storeId, string rootId, string? designatedId, IEnumerable<PstFolder> folders)
+		{
+		PstFolder[] eligible = [.. folders.Where (folder => folder.CanContainMail && folder.Id != rootId &&
+			folder.StoreId.Equals (storeId, StringComparison.OrdinalIgnoreCase))];
+		return eligible.FirstOrDefault (folder => folder.Id.Equals (designatedId, StringComparison.OrdinalIgnoreCase))
+			?? FindArchiveInbox (rootId, eligible);
 		}
 
 	internal static bool IsRssClass (string? containerClass) =>

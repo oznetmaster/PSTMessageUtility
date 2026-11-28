@@ -36,7 +36,6 @@ try {
     Copy-Item -LiteralPath (Join-Path $desktop 'PSTMessageUtility.Mapi.x86.exe'),(Join-Path $desktop 'PSTMessageUtility.Mapi.x64.exe') -Destination $cli -Force
     Copy-Item -LiteralPath src\PSTMessageUtility.OutlookLauncher\bin\Release\net48\PSTMessageUtility.OutlookLauncher.dll -Destination $desktop -Force
     Copy-Item -LiteralPath scripts\Set-OutlookLauncher.ps1,scripts\Install.ps1,scripts\Install.cmd,scripts\Uninstall.cmd,scripts\Remove-PreviousVersion.ps1 -Destination $desktop -Force
-    Copy-Item -LiteralPath src\PSTMessageUtility.App\safety.json -Destination (Join-Path $cli 'safety.json') -Force
     foreach($folder in @($desktop,$cli)){
         Copy-Item -LiteralPath README.md,CHANGELOG.md,RELEASE-NOTES.md,LICENSE,THIRD-PARTY-NOTICES.txt -Destination $folder -Force
         Copy-Item -LiteralPath licenses -Destination $folder -Recurse -Force

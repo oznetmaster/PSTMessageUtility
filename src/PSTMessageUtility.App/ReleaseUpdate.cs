@@ -72,6 +72,7 @@ internal static class ReleaseUpdate
 			string destination = Path.Combine (root, release.Version.ToString ());
 			ZipFile.ExtractToDirectory (archive, staging);
 			VerifyPackage (staging, release);
+			File.Delete (Path.Combine (staging, "safety.json"));
 			PrepareDestination (staging, destination);
 
 			bool restorePrevious = IsRegistered (previous);
@@ -137,7 +138,7 @@ internal static class ReleaseUpdate
 		{
 		string[] required = ["Install.ps1", "Install.cmd", "Set-OutlookLauncher.ps1", "PSTMessageUtility.exe",
 			"PSTMessageUtility.dll", "PSTMessageUtility.OutlookLauncher.dll", "PSTMessageUtility.runtimeconfig.json",
-			"PSTMessageUtility.Mapi.x64.exe", "PSTMessageUtility.Mapi.x86.exe", "Help.html", "safety.json"];
+			"PSTMessageUtility.Mapi.x64.exe", "PSTMessageUtility.Mapi.x86.exe", "Help.html"];
 		if (required.Any (file => !File.Exists (Path.Combine (staging, file))))
 			throw new InvalidDataException ("The update ZIP is missing required application files.");
 		foreach (string file in new[] { "PSTMessageUtility.dll", "PSTMessageUtility.OutlookLauncher.dll" })
@@ -162,7 +163,7 @@ internal static class ReleaseUpdate
 			{
 			string relative = Path.GetRelativePath (staging, file);
 			string installed = Path.Combine (destination, relative);
-			if (relative.Equals (safetyFile, StringComparison.OrdinalIgnoreCase) && File.Exists (installed))
+			if (relative.Equals (safetyFile, StringComparison.OrdinalIgnoreCase))
 				continue;
 			if (!File.Exists (installed) || !FilesMatch (file, installed))
 				throw new IOException ($"The update folder already contains different files. Review {destination} before retrying.");

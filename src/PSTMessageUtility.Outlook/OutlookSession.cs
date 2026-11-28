@@ -85,11 +85,10 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 			}
 
 		var result = new List<PstFolder> ();
-		Walk (DescribeFolder (root, null, inboxId), inboxId, defaultOrder, UsesAlphabeticalFolderOrder (), result, 0);
-		if (inboxId is null && OutlookFolderRules.FindArchiveInbox (result[0].Id, result) is { } archiveInbox)
+		Walk (DescribeFolder (root, null), defaultOrder, UsesAlphabeticalFolderOrder (), result, 0);
+		if (OutlookFolderRules.ResolveInbox (storeId, result[0].Id, inboxId, result) is { } inbox)
 			{
-			int index = result.FindIndex (folder => folder.Id == archiveInbox.Id);
-			result[index] = archiveInbox with
+			result[result.IndexOf (inbox)] = inbox with
 				{
 				IsInbox = true
 				};
@@ -98,14 +97,7 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		return result;
 		}
 
-	public string? GetInboxId (string storeId)
-		{
-		_ = GetStore (storeId);
-		using var scope = new ComScope ();
-		dynamic store = scope.Own ((object)_session.GetStoreFromID (storeId));
-		return FindDefaultFolderId (store, 6, scope)
-			?? GetFolders (storeId).FirstOrDefault (folder => folder.IsInbox)?.Id;
-		}
+	public string? GetInboxId (string storeId) => GetFolders (storeId).SingleOrDefault (folder => folder.IsInbox)?.Id;
 
 	private static string? FindDefaultFolderId (dynamic store, int folderType, ComScope scope)
 		{
@@ -142,7 +134,7 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 			} // Older Outlook versions may lack this command.
 		}
 
-	private static void Walk (OutlookFolderSnapshot entry, string? inboxId, IReadOnlyDictionary<string, int> defaultOrder,
+	private static void Walk (OutlookFolderSnapshot entry, IReadOnlyDictionary<string, int> defaultOrder,
 		 bool alphabetical, List<PstFolder> result, int depth)
 		{
 		if (depth > 100)
@@ -155,15 +147,14 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		for (int i = 1; i <= (int)children.Count; i++)
 			{
 			object child = scope.Own ((object)children.Item (i));
-			siblings.Add (DescribeFolder (child, entry.Folder.Id, inboxId, entry.InRssBranch));
+			siblings.Add (DescribeFolder (child, entry.Folder.Id, entry.InRssBranch));
 			}
 
 		foreach (OutlookFolderSnapshot child in OutlookFolderRules.Order (siblings, defaultOrder, alphabetical))
-			Walk (child, inboxId, defaultOrder, alphabetical, result, depth + 1);
+			Walk (child, defaultOrder, alphabetical, result, depth + 1);
 		}
 
-	private static OutlookFolderSnapshot DescribeFolder (object reference, string? parent, string? inboxId = null,
-		 bool inRssBranch = false, bool readPosition = true)
+	private static OutlookFolderSnapshot DescribeFolder (object reference, string? parent, bool inRssBranch = false, bool readPosition = true)
 		{
 		dynamic folder = reference;
 		using var scope = new ComScope ();
@@ -175,8 +166,7 @@ public sealed partial class OutlookSession : IMessageReader, IMessageMover, IDis
 		string? sortPosition = readPosition && Optional (accessor, "0x30200102") is byte[] { Length: > 0 } bytes
 			 ? Convert.ToHexString (bytes) : null;
 		string id = (string)folder.EntryID;
-		return new (reference, new ((string)folder.StoreID, id, parent, (string)folder.Name, (string)folder.FolderPath, mail,
-			 id.Equals (inboxId, StringComparison.OrdinalIgnoreCase)), sortPosition, rss);
+		return new (reference, new ((string)folder.StoreID, id, parent, (string)folder.Name, (string)folder.FolderPath, mail), sortPosition, rss);
 		}
 
 	public PstFolder GetFolder (string storeId, string folderId)

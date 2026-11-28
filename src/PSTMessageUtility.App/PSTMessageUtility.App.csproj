@@ -4,7 +4,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType><AssemblyName>PSTMessageUtility</AssemblyName></PropertyGroup>
   <PropertyGroup><ApplicationIcon>Assets/PSTMessageUtility.ico</ApplicationIcon></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../PSTMessageUtility.Outlook/PSTMessageUtility.Outlook.csproj" /><None Include="safety.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../PSTMessageUtility.Outlook/PSTMessageUtility.Outlook.csproj" /></ItemGroup>
   <ItemGroup><Resource Include="$(ApplicationIcon)" /></ItemGroup>
   <ItemGroup><Content Include="../../docs/index.html" Link="Help.html" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="PSTMessageUtility.App.Tests" /></ItemGroup>

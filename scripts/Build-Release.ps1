@@ -20,6 +20,8 @@ $archive = Join-Path $OutputDirectory "PSTMessageUtility-$version-win-x64.zip"
 if (Test-Path -LiteralPath $archive) { throw "The target ZIP already exists at $archive." }
 
 & (Join-Path $root 'build.ps1') -OutputDirectory $staging -MapiHeadersPath $MapiHeadersPath
+# v1.0.5 and v1.0.6 require the compatibility template in downloaded ZIPs. Setup retires it.
+Copy-Item -LiteralPath (Join-Path $root 'src/PSTMessageUtility.App/safety.json') -Destination $desktop
 $required = @('PSTMessageUtility.exe', 'PSTMessageUtility.OutlookLauncher.dll',
     'PSTMessageUtility.Mapi.x86.exe', 'PSTMessageUtility.Mapi.x64.exe',
     'Help.html', 'safety.json', 'Install.cmd', 'Install.ps1', 'Uninstall.cmd', 'Set-OutlookLauncher.ps1', 'Remove-PreviousVersion.ps1', 'LICENSE')

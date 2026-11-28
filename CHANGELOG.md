@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7
+
+- Recognize the visible top-level Inbox when Outlook returns a default Inbox ID that is absent or ineligible in the selected PST. Use the same Inbox for scanning and move verification.
+- Keep safety settings in the shared user-data folder and retire version-folder copies after migrating their protections.
+
 ## 1.0.6
 
 - Speed up duplicate scans with a single Extended MAPI reader for recipients and ordinary attachments. Outlook supplies the message bodies, status, and candidate metadata. The existing reader handles unsupported items or an unavailable helper.

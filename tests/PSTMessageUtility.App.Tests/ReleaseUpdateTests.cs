@@ -92,6 +92,7 @@ public sealed class ReleaseUpdateTests
 
 			_ = Directory.CreateDirectory (staging);
 			File.WriteAllText (Path.Combine (staging, "Install.ps1"), "release");
+			File.WriteAllText (Path.Combine (staging, "safety.json"), """{"ProtectedPstPaths":[]}""");
 			Assert.That (() => ReleaseUpdate.PrepareDestination (staging, destination), Throws.Nothing);
 
 			File.WriteAllText (Path.Combine (destination, "Install.ps1"), "changed");

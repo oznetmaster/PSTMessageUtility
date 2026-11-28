@@ -11,6 +11,38 @@ namespace PSTMessageUtility.Tests;
 public sealed class UtilityDataTests
 	{
 	[Test]
+	public void SetupCombinesLegacyProtectionsAndRetiresBothInstallationFiles ()
+		{
+		string root = Directory.CreateTempSubdirectory ("PSTMessageUtility-safety-test-").FullName;
+		try
+			{
+			string previous = Directory.CreateDirectory (Path.Combine (root, "previous")).FullName;
+			string current = Directory.CreateDirectory (Path.Combine (root, "current")).FullName;
+			string shared = Directory.CreateDirectory (Path.Combine (root, "shared")).FullName;
+			string oldFile = Path.Combine (previous, "safety.json");
+			string newFile = Path.Combine (current, "safety.json");
+			string active = Path.Combine (shared, "safety.json");
+			File.WriteAllText (oldFile, """{"ProtectedPstPaths":["C:\\Test\\legacy.pst"]}""");
+			File.WriteAllText (newFile, """{"ProtectedPstPaths":[]}""");
+			File.WriteAllText (active, """{"ProtectedPstPaths":["C:\\Test\\shared.pst"]}""");
+			UtilityData.PrepareInstall (previous, current, shared);
+			Assert.That (File.Exists (oldFile), Is.True);
+			Assert.That (File.Exists (newFile), Is.True);
+			UtilityData.RetireInstallSafetyFiles (previous, current, shared);
+			UtilityData.PrepareInstall (previous, current, shared);
+			UtilityData.RetireInstallSafetyFiles (previous, current, shared);
+			Assert.That (File.Exists (oldFile), Is.False);
+			Assert.That (File.Exists (newFile), Is.False);
+			Assert.That (SafetyConfiguration.Load (active).ProtectedPstPaths, Is.EquivalentTo (
+				[@"C:\Test\legacy.pst", @"C:\Test\shared.pst"]));
+			}
+		finally
+			{
+			Directory.Delete (root, recursive: true);
+			}
+		}
+
+	[Test]
 	public void MigrationCarriesProtectionAndJournalsForwardAndCanBeRetried ()
 		{
 		string root = Directory.CreateTempSubdirectory ("PSTMessageUtility-migrate-test-").FullName;

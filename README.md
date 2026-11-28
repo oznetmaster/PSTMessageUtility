@@ -38,7 +38,7 @@ For a preview with sample data, run `.\PSTMessageUtility.exe --demo` from the ex
 - Review each group's keeper, source folder, flags, categories and last recorded action. Export an expandable **HTML report** for review or **JSON** for diagnostics.
 - To clean up, choose a destination in the same PST, review the proposed paths, select copies and enable moving for this session. The utility rechecks selected copies and their keepers. With folder mirroring enabled, moves are organized into corresponding folders under the destination.
 
-Scans are read-only. The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies message bodies and status and handles messages that require the original reader. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. The list starts empty. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
+Scans are read-only. The utility uses Extended MAPI to speed up recipient and ordinary attachment checks when available. Outlook supplies message bodies and status and handles messages that require the original reader. To block changes to a particular PST, add its full path to `ProtectedPstPaths` in the shared `%LOCALAPPDATA%\PSTMessageUtility\safety.json`. Setup migrates and removes copies beside older program files. A new settings file starts with an empty list. The [user guide](https://oznetmaster.github.io/PSTMessageUtility/#duplicates) explains matching options and the two scan scopes.
 
 ## Folder commands
 

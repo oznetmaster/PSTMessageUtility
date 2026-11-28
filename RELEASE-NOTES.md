@@ -1,10 +1,11 @@
-# PSTMessageUtility 1.0.6
+# PSTMessageUtility 1.0.7
 
 **Classic Outlook for Windows only.**
 
-Duplicate scans now use a single Extended MAPI reader for recipients and ordinary attachments when available. Outlook supplies the candidate metadata, exact message bodies, and review status. Messages with embedded emails and other unsupported cases use the existing Outlook reader.
+- Recognize a single top-level Inbox mail folder when Outlook reports an unavailable or ineligible default Inbox for a PST. The scan and Inbox-only move verification use the same folder.
+- Keep the active `safety.json` in `%LOCALAPPDATA%\PSTMessageUtility`. Setup migrates protections and journals and removes legacy safety copies beside the previous and new program files.
 
-The matching rules and verification before moving copies remain in effect. A read-only comparison across an archive PST produced the same duplicate groups, content and status fingerprints, keeper choices, and suggested moves as v1.0.5.
+The hybrid Extended MAPI reader and duplicate matching rules carry forward from v1.0.6. A read-only archive scan verified the Inbox fallback and previewed eligible copies for cleanup.
 
 Update from **PST Utilities → Help → Check for update**, or extract the ZIP and follow the manual setup guide. [Installation instructions](https://github.com/oznetmaster/PSTMessageUtility#install-the-outlook-add-in)
 

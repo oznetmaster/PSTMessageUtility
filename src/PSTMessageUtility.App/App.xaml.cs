@@ -30,11 +30,14 @@ public partial class App : Application
 			return;
 			}
 
-		if (e.Args is ["--migrate-data", var previousDirectory])
+		if (e.Args is ["--migrate-data" or "--retire-safety-files", var previousDirectory])
 			{
 			try
 				{
-				UtilityData.MigrateFrom (previousDirectory);
+				if (e.Args[0] == "--migrate-data")
+					UtilityData.PrepareInstall (previousDirectory, AppContext.BaseDirectory);
+				else
+					UtilityData.RetireInstallSafetyFiles (previousDirectory, AppContext.BaseDirectory);
 				Shutdown ();
 				}
 			catch (Exception)

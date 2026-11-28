@@ -112,16 +112,19 @@ $classKey = 'HKCU:\Software\Classes\CLSID\{1B22FDA0-BD15-46FA-A438-C68D7A2AC632}
 $previous = (Get-ItemProperty -LiteralPath $classKey -Name CodeBase -ErrorAction SilentlyContinue).CodeBase
 if ($previous) {
     $uri = [uri]$previous
-    if ($uri.IsFile -and (Test-Path -LiteralPath $uri.LocalPath -PathType Leaf)) {
+    if ($uri.IsFile -and (Split-Path -Leaf $uri.LocalPath) -ieq 'PSTMessageUtility.OutlookLauncher.dll' -and
+        (Test-Path -LiteralPath $uri.LocalPath -PathType Leaf)) {
         $previousDirectory = Split-Path -Parent $uri.LocalPath
     }
 }
-$migration = Start-Process -FilePath (Join-Path $PSScriptRoot 'PSTMessageUtility.exe') `
-    -ArgumentList ('--migrate-data "' + $previousDirectory + '"') -WindowStyle Hidden -Wait -PassThru
-try {
-    if ($migration.ExitCode -ne 0) {
-        throw 'Could not migrate safety settings and journals. Check safety.json and access to %LOCALAPPDATA%\PSTMessageUtility, then run setup again.'
-    }
-} finally { $migration.Dispose() }
+function Invoke-UtilityDataSetup([string]$Command, [string]$Failure) {
+    $process = Start-Process -FilePath (Join-Path $PSScriptRoot 'PSTMessageUtility.exe') `
+        -ArgumentList ($Command + ' "' + $previousDirectory + '"') -WindowStyle Hidden -Wait -PassThru
+    try {
+        if ($process.ExitCode -ne 0) { throw $Failure }
+    } finally { $process.Dispose() }
+}
 
+Invoke-UtilityDataSetup '--migrate-data' 'Could not migrate safety settings and journals. Check access to %LOCALAPPDATA%\PSTMessageUtility and run setup again.'
 & $register
+Invoke-UtilityDataSetup '--retire-safety-files' 'Could not remove an installation copy of safety.json. Check the file and run setup again.'

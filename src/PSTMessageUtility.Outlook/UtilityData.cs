@@ -2,8 +2,12 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Microsoft.Win32;
+
+using PSTMessageUtility.Core;
 
 namespace PSTMessageUtility.Outlook;
 
@@ -20,7 +24,7 @@ public static class UtilityData
 			using RegistryKey? key = current.OpenSubKey (@"Software\Classes\CLSID\{1B22FDA0-BD15-46FA-A438-C68D7A2AC632}\InprocServer32");
 			string directory = key?.GetValue ("CodeBase") is string address &&
 				Uri.TryCreate (address, UriKind.Absolute, out Uri? uri) && uri.IsFile && File.Exists (uri.LocalPath)
-				? Path.GetDirectoryName (uri.LocalPath)! : AppContext.BaseDirectory;
+				? Path.GetDirectoryName (uri.LocalPath)! : DirectoryPath;
 			MigrateFrom (directory);
 			}
 
@@ -54,6 +58,75 @@ public static class UtilityData
 		}
 
 	public static void MigrateFrom (string legacyDirectory) => MigrateFrom (legacyDirectory, DirectoryPath);
+
+	public static void PrepareInstall (string previous, string current) => PrepareInstall (previous, current, DirectoryPath);
+
+	internal static void PrepareInstall (string previous, string current, string dataDirectory)
+		{
+		MigrateFrom (previous, dataDirectory);
+		string shared = Path.Combine (dataDirectory, "safety.json");
+		var configuration = SafetyConfiguration.Load (shared);
+		List<string> protectedPaths = [.. configuration.ProtectedPstPaths];
+		var known = new HashSet<string> (protectedPaths.Select (PstPaths.Canonical), StringComparer.OrdinalIgnoreCase);
+		foreach (string directory in new[] { previous, current })
+			{
+			if (LegacySafetyFile (directory, dataDirectory) is not { } legacy)
+				continue;
+			foreach (string path in SafetyConfiguration.Load (legacy).ProtectedPstPaths)
+				{
+				if (known.Add (PstPaths.Canonical (path)))
+					protectedPaths.Add (path);
+				}
+			}
+
+		if (protectedPaths.Count == configuration.ProtectedPstPaths.Length)
+			return;
+
+		JsonObject document = JsonNode.Parse (File.ReadAllText (shared))!.AsObject ();
+		document[nameof (SafetyConfiguration.ProtectedPstPaths)] = JsonSerializer.SerializeToNode (protectedPaths);
+		string pending = Path.Combine (dataDirectory, "safety-" + Guid.NewGuid ().ToString ("N") + ".tmp");
+		try
+			{
+			File.WriteAllText (pending, document.ToJsonString (new ()
+				{
+				WriteIndented = true
+				}));
+			File.Move (pending, shared, overwrite: true);
+			}
+		finally
+			{
+			File.Delete (pending);
+			}
+		}
+
+	public static void RetireInstallSafetyFiles (string previous, string current) => RetireInstallSafetyFiles (previous, current, DirectoryPath);
+
+	internal static void RetireInstallSafetyFiles (string previous, string current, string dataDirectory)
+		{
+		string shared = Path.Combine (dataDirectory, "safety.json");
+		if (!File.Exists (shared))
+			throw new InvalidOperationException ("Shared safety settings are missing.");
+		var protectedPaths = new HashSet<string> (SafetyConfiguration.Load (shared).ProtectedPstPaths.Select (PstPaths.Canonical),
+			StringComparer.OrdinalIgnoreCase);
+		foreach (string directory in new[] { previous, current })
+			{
+			if (LegacySafetyFile (directory, dataDirectory) is not { } legacy)
+				continue;
+			if (!SafetyConfiguration.Load (legacy).ProtectedPstPaths.Select (PstPaths.Canonical).All (protectedPaths.Contains))
+				throw new InvalidOperationException ("An installation safety file changed after migration.");
+			File.Delete (legacy);
+			}
+		}
+
+	private static string? LegacySafetyFile (string directory, string dataDirectory)
+		{
+		string file = Path.Combine (directory, "safety.json");
+		return !File.Exists (file) || PstPaths.Equivalent (directory, dataDirectory)
+			? null
+			: (File.GetAttributes (file) & FileAttributes.ReparsePoint) != 0
+			? throw new IOException ("An installation safety file is a link.")
+			: file;
+		}
 
 	internal static void MigrateFrom (string legacyDirectory, string dataDirectory)
 		{
