@@ -54,6 +54,9 @@ public partial class MainWindow : Window
 		this._demo = demo;
 		_safety = SafetyConfiguration.Load ();
 		InitializeComponent ();
+		if (typeof (MainWindow).Assembly.GetName ().Version is { } version)
+			Title = $"{Title} {version.ToString (3)}";
+
 		DataContext = this;
 		_ready = true;
 		Closing += (_, args) =>

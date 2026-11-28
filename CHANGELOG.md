@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Show the running version in the main window's title bar.
+- Keep installation, upgrade, and removal instructions in the README. The Help button opens the usage and troubleshooting guide.
+
 ## 1.0.2
 
 - Use software rendering for the utility windows to prevent blank windows on affected Windows graphics configurations, including the RemotePC setup where the problem was reproduced.

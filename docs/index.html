@@ -23,27 +23,15 @@
   <h1>PSTMessageUtility Help</h1>
   <p><strong>Classic Outlook for Windows only.</strong> New Outlook lacks COM add-in support.</p>
   <nav aria-label="Guide sections">
-    <a href="#install">Install</a><a href="#duplicates">Find duplicates</a>
+    <a href="#duplicates">Find duplicates</a>
     <a href="#folders">Folder commands</a><a href="#reports">Reports and journals</a>
     <a href="#troubleshooting">Troubleshooting</a>
   </nav>
 </div></header>
 <main>
-  <section id="install">
-    <h2>Install in classic Outlook</h2>
-    <p>Use an x64 Windows PC. The package includes helpers for 32-bit and 64-bit Outlook. It requires the <strong>x64 .NET 10 Desktop Runtime</strong> and <strong>.NET Framework 4.8 or later</strong>.</p>
-    <ol>
-      <li>Download the Windows ZIP from the project's GitHub Releases page. Extract the entire ZIP into a permanent folder under your user account. The installer registers that location.</li>
-      <li>Close classic Outlook. Double-click <strong>Install.cmd</strong> as the Windows user who runs Outlook. Setup downloads any missing runtimes from Microsoft and may ask for administrator approval for the runtime installation. If setup asks for a Windows restart, restart and run <strong>Install.cmd</strong> again. Add-in registration is per user.</li>
-      <li>Reopen classic Outlook, select a folder in an attached PST, then open <strong>PST Utilities</strong>. Start with <strong>Find Duplicates</strong>.</li>
-    </ol>
-    <p>For a manual or offline setup, get the prerequisites from Microsoft first. <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0">x64 .NET 10 Desktop Runtime</a> · <a href="https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48">.NET Framework 4.8</a></p>
-    <p>To upgrade, close Outlook and PSTMessageUtility, extract the new ZIP into a new permanent folder, copy over your existing <code>safety.json</code> if you configured protected paths, then run the new <strong>Install.cmd</strong>. Keep the old folder if you need its local journals. To uninstall, close Outlook and run <strong>Uninstall.cmd</strong> from the registered folder. The script removes the current user's registration. The extracted files and journals can then be archived or removed manually.</p>
-    <h3>Run the duplicate finder standalone</h3>
-    <p>Add-in registration is optional for duplicate finding. Install the x64 .NET 10 Desktop Runtime from Microsoft if needed, open classic Outlook with your PST attached, and launch <code>PSTMessageUtility.exe</code> from the extracted ZIP. Select <strong>Connect to Outlook</strong>, then select your PST and folder. Launch with <code>--demo</code> to use sample data with Outlook closed.</p>
-  </section>
   <section id="duplicates">
     <h2>Find and review duplicates</h2>
+    <p>The main window's title bar shows the running version. If you opened the utility directly, select <strong>Connect to Outlook</strong> to list the PSTs attached to classic Outlook.</p>
     <ol>
       <li>Select the PST and a folder. Choose <strong>Scan folder</strong> to find duplicates within that folder. With <strong>Include subfolders</strong>, each folder is still compared independently.</li>
       <li>Choose <strong>Compare across PST</strong> to check the PST as one set. Results distinguish <strong>Inbox only</strong>, <strong>Inbox + another folder</strong>, and <strong>Other folders</strong>.</li>
@@ -72,9 +60,8 @@
   <section id="troubleshooting">
     <h2>Troubleshooting</h2>
     <ul>
-      <li><strong>PST Utilities is missing.</strong> Fully exit and reopen classic Outlook. Under <strong>File → Options → Add-ins</strong>, choose <strong>COM Add-ins → Go</strong> and look for <strong>PST Message Utility</strong>. Also check <strong>File → Manage COM Add-ins</strong> for a disabled add-in. If the extracted folder moved, run <strong>Install.cmd</strong> in its new location.</li>
-      <li><strong>PowerShell refuses to run the installer.</strong> If Windows marked a trusted GitHub ZIP as downloaded, use the ZIP's <strong>Properties → Unblock</strong>, then extract it again. Managed computers may restrict scripts or add-ins through organization policy.</li>
-      <li><strong>The utility window is blank.</strong> Upgrade to version 1.0.2 or later. The utility uses software rendering for its windows to avoid a display issue that can occur in some remote desktop setups. Close any open utility windows, then open <strong>Find Duplicates</strong> again.</li>
+      <li><strong>PST Utilities is missing.</strong> Fully exit and reopen classic Outlook. Under <strong>File → Options → Add-ins</strong>, choose <strong>COM Add-ins → Go</strong> and look for <strong>PST Message Utility</strong>. Also check <strong>File → Manage COM Add-ins</strong> for a disabled add-in.</li>
+      <li><strong>The utility window is blank.</strong> Starting with version 1.0.2, the utility uses software rendering to avoid this issue in some remote desktop setups. Close any open utility windows, then open <strong>Find Duplicates</strong> again.</li>
       <li><strong>No folders appear.</strong> Open a mail folder in an attached PST in classic Outlook. Run Outlook and the utility under the same user and privilege level. Use <strong>Include subfolders</strong> when starting from the PST root.</li>
       <li><strong>Moving is disabled.</strong> Choose a same-PST destination, select eligible copies, and enable moving for the session. Check <code>safety.json</code> if the utility says the PST is protected. A cancelled or stale scan needs to be rerun.</li>
       <li><strong>Outlook has no default Inbox for this PST.</strong> An archive can contain a folder named Inbox without Outlook designating it as the store's default Inbox. You can still review and export cross-folder matches or scan that folder on its own. Inbox-only moves from a cross-folder scan require the default Inbox designation.</li>

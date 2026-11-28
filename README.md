@@ -11,7 +11,16 @@ PSTMessageUtility finds duplicate mail, helps you choose which copies to keep, a
 3. Close Outlook and double-click **Install.cmd**. Setup checks for the **x64 .NET 10 Desktop Runtime** and **.NET Framework 4.8 or later**. It downloads any missing prerequisite from Microsoft and may ask for administrator approval. If prompted to restart Windows, restart and run **Install.cmd** again. Reopen Outlook after setup registers the add-in.
 4. Select a mail folder in an attached PST, then select **PST Utilities → Find Duplicates**. Select **Help** on the ribbon or in the utility for the full guide.
 
-If the ribbon is missing, check **File → Options → Add-ins → COM Add-ins → Go**. See the [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) for upgrade, uninstall and troubleshooting steps. [Microsoft's Outlook add-in documentation](https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings)
+If the ribbon is missing, check **File → Options → Add-ins → COM Add-ins → Go**. See the [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) for using the utility and troubleshooting. [Microsoft's Outlook add-in documentation](https://support.microsoft.com/en-gb/outlook/outlook-add-in-warnings)
+
+For manual or offline setup, obtain the required runtimes from Microsoft first. [x64 .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) · [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)
+
+If PowerShell blocks an installer from a trusted GitHub release because Windows marked the ZIP as downloaded, use **Properties 	 Unblock** on the ZIP, then extract it again. Managed computers may restrict scripts or add-ins. If the extracted folder moved, run **Install.cmd** from its new location.
+
+## Upgrade or uninstall
+
+- To upgrade, close Outlook and PSTMessageUtility, then extract the new ZIP into a new permanent folder. Copy your previous `safety.json` into that folder if you configured protected PST paths. Run the new **Install.cmd** and open Outlook again. Keep the old folder if you need its journals. The main utility window shows the running version in its title bar.
+- To uninstall, close Outlook and PSTMessageUtility and run **Uninstall.cmd** from the registered folder. The script removes the current user's add-in registration. You can then archive or remove the extracted files and journals.
 
 ## Run the duplicate finder standalone
 

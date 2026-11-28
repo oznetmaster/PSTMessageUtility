@@ -87,6 +87,13 @@ public sealed class WindowTests
 		}
 
 	[Test]
+	public void MainWindowTitleShowsTheRunningVersion ()
+		{
+		string version = typeof (MainWindow).Assembly.GetName ().Version!.ToString (3);
+		Assert.That (_window.Title, Is.EqualTo ($"PSTMessageUtility {version}"));
+		}
+
+	[Test]
 	public void MoveProgressSeparatesVerificationFromConfirmedMoves ()
 		{
 		StackPanel panel = Control<StackPanel> ("MoveProgressPanel");

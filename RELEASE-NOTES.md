@@ -1,9 +1,7 @@
-# PSTMessageUtility 1.0.2
+# PSTMessageUtility 1.0.3
 
-**Classic Outlook for Windows only.** New Outlook lacks COM add-in support.
+**Classic Outlook for Windows only.**
 
-PSTMessageUtility now uses software rendering for its windows. This fixes the blank window reproduced when opening **Find Duplicates** from classic Outlook over RemotePC. The rendering setting applies to the utility itself.
+The main window now shows the running version in its title bar. **Help** opens a guide to using the utility and troubleshooting. The README includes [installation](https://github.com/oznetmaster/PSTMessageUtility#install-the-outlook-add-in) and [upgrade or uninstall](https://github.com/oznetmaster/PSTMessageUtility#upgrade-or-uninstall) instructions.
 
-The scan progress bar now advances as the utility reads message metadata and checks duplicate candidates.
-
-Extract the Windows ZIP to a permanent folder, close Outlook, and run **Install.cmd**. Setup installs missing Microsoft runtimes when needed. For upgrades, copy your existing `safety.json` into the new folder before running setup if you configured protected PST paths. The [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) covers installation, upgrading and troubleshooting.
+This patch also includes the software-rendering fix and scan progress bar from v1.0.2. The [online user guide](https://oznetmaster.github.io/PSTMessageUtility/) matches the guide bundled with the utility.
