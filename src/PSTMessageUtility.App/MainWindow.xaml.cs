@@ -411,8 +411,16 @@ public partial class MainWindow : Window
 			}
 
 		string summary = result.IsCrossFolder
-			 ? $"{result.Groups.Sum (g => g.Messages.Count):N0} matching messages · {inboxMoves?.Count ?? 0:N0} eligible Inbox copies"
+			 ? $"{result.Groups.Sum (g => g.Messages.Count):N0} matching messages"
 			 : $"{result.ExtraCopies:N0} extra copies · {result.Groups.Count:N0} groups · {result.Seconds:F1}s";
+		if (result.IsCrossFolder && !result.Cancelled)
+			{
+			if (inboxMoves is not null)
+				summary += $" · {inboxMoves.Count:N0} eligible Inbox copies";
+			else if (destination is null && Inbox is not null)
+				summary += " · Choose a move destination to see eligible Inbox copies";
+			}
+
 		SummaryText.Text = result.Cancelled ? $"Partial results · {summary}" : summary;
 		UpdateResultColumns ();
 		UpdateSafety ();

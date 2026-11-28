@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8
+
+- After comparing across a PST, prompt for a move destination before displaying the eligible Inbox copy count. The count updates when you select a destination without rerunning the scan.
+
 ## 1.0.7
 
 - Recognize the visible top-level Inbox when Outlook returns a default Inbox ID that is absent or ineligible in the selected PST. Use the same Inbox for scanning and move verification.

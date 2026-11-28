@@ -237,9 +237,13 @@ public sealed class OutlookLaunchTests
 			Assert.That (((Button)window.FindName ("ExportButton")).IsEnabled, Is.True);
 
 			ResultRow[] rows = [.. window.Rows];
+			var summary = (TextBlock)window.FindName ("SummaryText");
+			const string chooseDestination = "2 matching messages · Choose a move destination to see eligible Inbox copies";
+			Assert.That (summary.Text, Is.EqualTo (chooseDestination));
 			var destination = (ComboBox)window.FindName ("DestinationBox");
 			destination.SelectedItem = _duplicates;
 			Assert.That (window.Rows, Is.EqualTo (rows));
+			Assert.That (summary.Text, Is.EqualTo ("2 matching messages · 1 eligible Inbox copies"));
 			var select = (Button)window.FindName ("SuggestButton");
 			Assert.That (select.Content, Is.EqualTo ("Select Inbox copies"));
 			Assert.That (select.IsEnabled, Is.True);
@@ -265,6 +269,10 @@ public sealed class OutlookLaunchTests
 			Assert.That (select.IsEnabled, Is.False);
 			Assert.That (moveButton.IsEnabled, Is.False);
 			Assert.That (((Button)window.FindName ("ExportButton")).IsEnabled, Is.True);
+			Assert.That (summary.Text, Is.EqualTo ("2 matching messages · 0 eligible Inbox copies"));
+			destination.SelectedIndex = -1;
+			Assert.That (summary.Text, Is.EqualTo (chooseDestination));
+			Assert.That (window.Rows, Is.EqualTo (rows));
 			}
 		finally
 			{
