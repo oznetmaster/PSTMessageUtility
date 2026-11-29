@@ -198,7 +198,7 @@ public sealed class MatchingAndSafetyTests
 
 	[TestCase (false)]
 	[TestCase (true)]
-	public void InboxCleanupMirrorsTheFiledMatches (bool batched)
+	public void InboxCleanupMirrorsTheSourceFolder (bool batched)
 		{
 		var projects = new PstFolder (_store.StoreId, "projects", "root", "Projects", "Test/Projects", true);
 		var filed = new PstFolder (_store.StoreId, "filed", projects.Id, "2026", "Test/Projects/2026", true);
@@ -214,7 +214,7 @@ public sealed class MatchingAndSafetyTests
 		foreach (PstFolder? folder in new[] { projects, filed, bills })
 			box.SeedFolder (folder);
 		ScanResult scan = new DuplicateScanner (box).Scan (new (_store, [_inbox, filed, bills, _target], null, new (), AcrossFolders: true), null, CancellationToken.None);
-		CleanupPlan plan = CleanupPlanner.CreateInboxMoves (scan, _inbox, _target, ["copy-a", "copy-b"], Writable (), mirrorFiledFolders: true);
+		CleanupPlan plan = CleanupPlanner.CreateInboxMoves (scan, _inbox, _target, ["copy-a", "copy-b"], Writable (), preserveHierarchy: true);
 		var journal = new FakeJournal ();
 		var selected = new FakeSelectedMover ((_, destination, batch) =>
 		{
@@ -233,15 +233,16 @@ public sealed class MatchingAndSafetyTests
 
 		Assert.That (result.Moved, Is.EqualTo (2));
 		Assert.That (journal.Events.Where (entry => entry.Stage == "Moved").Select (entry => box.GetFolder (_store.StoreId, entry.DestinationId).Path),
-			 Is.EquivalentTo (["Test/Quarantine/Projects/2026", "Test/Quarantine/Bills"]));
+			 Is.EquivalentTo (["Test/Quarantine/Inbox", "Test/Quarantine/Inbox"]));
+		Assert.That (box.FolderCreationCalls, Is.EqualTo (1));
 		Assert.That (box.Messages["keeper-a"].FolderId, Is.EqualTo (filed.Id));
 		Assert.That (box.Messages["keeper-b"].FolderId, Is.EqualTo (bills.Id));
 		}
 
 	[TestCase ("changed message")]
 	[TestCase ("destination subtree")]
-	[TestCase ("different path")]
-	public void InboxCleanupRejectsAChangedRetainedCopyOrFolder (string change)
+	[TestCase ("renamed inbox")]
+	public void InboxCleanupRejectsAnInvalidatedPlan (string change)
 		{
 		PstFolder filed = _inbox with
 			{
@@ -253,7 +254,7 @@ public sealed class MatchingAndSafetyTests
 		var box = new FakeMailbox (Message ("inbox-copy"), Message ("filed-copy", filed.Id));
 		box.SeedFolder (filed);
 		ScanResult report = new DuplicateScanner (box).Scan (new (_store, [_inbox, filed, _target], null, new (), AcrossFolders: true), null, CancellationToken.None);
-		CleanupPlan plan = CleanupPlanner.CreateInboxMoves (report, _inbox, _target, ["inbox-copy"], Writable (), mirrorFiledFolders: true);
+		CleanupPlan plan = CleanupPlanner.CreateInboxMoves (report, _inbox, _target, ["inbox-copy"], Writable (), preserveHierarchy: true);
 		if (change == "destination subtree")
 			{
 			box.SeedFolder (filed with
@@ -262,9 +263,9 @@ public sealed class MatchingAndSafetyTests
 				Path = _target.Path + "/Filed"
 				});
 			}
-		else if (change == "different path")
+		else if (change == "renamed inbox")
 			{
-			box.SeedFolder (filed with
+			box.SeedFolder (_inbox with
 				{
 				Name = "Renamed",
 				Path = "Test/Renamed"

@@ -253,11 +253,11 @@ public sealed class OutlookLaunchTests
 			var preserve = (CheckBox)window.FindName ("PreserveFoldersBox");
 			Assert.That (preserve.Visibility, Is.EqualTo (Visibility.Visible));
 			Assert.That (preserve.IsChecked, Is.True);
-			Assert.That (window.Rows.Single (row => row.Selected).DestinationDisplay, Is.EqualTo (_duplicates.Path + @"\Inbox\Projects\2026"));
+			Assert.That (window.Rows.Single (row => row.Selected).DestinationDisplay, Is.EqualTo (_duplicates.Path + @"\Inbox"));
 			preserve.IsChecked = false;
 			Assert.That (window.Rows.Single (row => row.Selected).DestinationDisplay, Is.EqualTo (_duplicates.Path));
 			preserve.IsChecked = true;
-			Assert.That (window.Rows.Single (row => row.Selected).DestinationDisplay, Is.EqualTo (_duplicates.Path + @"\Inbox\Projects\2026"));
+			Assert.That (window.Rows.Single (row => row.Selected).DestinationDisplay, Is.EqualTo (_duplicates.Path + @"\Inbox"));
 			Assert.That (window.Rows.Single (row => row.Message.Id == "b").CanSelect, Is.False);
 			var moveButton = (Button)window.FindName ("MoveButton");
 			Assert.That (moveButton.IsEnabled, Is.False);
@@ -274,6 +274,76 @@ public sealed class OutlookLaunchTests
 			destination.SelectedIndex = -1;
 			Assert.That (summary.Text, Is.EqualTo (chooseDestination));
 			Assert.That (window.Rows, Is.EqualTo (rows));
+			}
+		finally
+			{
+			Close (window);
+			}
+		}
+
+	[TestCase (false, false)]
+	[TestCase (true, false)]
+	[TestCase (true, true)]
+	public async Task MoveResultsLeaveRemainingCopiesAvailable (bool acrossFolders, bool automatic)
+		{
+		var window = new MainWindow (demo: false, launch: null, safety: new ([]), checkUndoAvailability: (_, _) => Task.FromResult (false));
+		try
+			{
+			await Connect (window, new (_archive.StoreId, _inbox.Id));
+			((ComboBox)window.FindName ("DestinationBox")).SelectedItem = _duplicates;
+			DateTimeOffset stamp = DateTimeOffset.UtcNow;
+			var first = new ReviewedMessage ("moved-first", _inbox.Id, "Subject", "sender@example.test", stamp, stamp, stamp, 100, "hash-a", "state", MessageState.Empty);
+			ReviewedMessage second = first with { Id = "moved-second" };
+			ReviewedMessage later = first with { Id = "later" };
+			ReviewedMessage keeper = first with { Id = "retain", FolderId = acrossFolders ? _child.Id : _inbox.Id };
+			ReviewedMessage uncertain = first with { Id = "uncertain" };
+			ReviewedMessage resolved = first with { Id = "resolved", ContentHash = "hash-b" };
+			ReviewedMessage resolvedKeeper = keeper with { Id = "resolved-keeper", ContentHash = "hash-b" };
+			ReviewedMessage[] activeGroup = automatic ? [first, second, later, keeper, uncertain] : [first, second, later, keeper];
+			ReviewedMessage[] resolvedGroup = acrossFolders
+				 ? [resolved, resolvedKeeper, resolvedKeeper with { Id = "resolved-filed-copy" }] : [resolved, resolvedKeeper];
+			DuplicateGroup[] groups =
+				[
+				new (_inbox.Id, _inbox.Path, first.ContentHash, activeGroup, first.Id),
+				new (_inbox.Id, _inbox.Path, resolved.ContentHash, resolvedGroup, resolved.Id)
+				];
+			var scan = new ScanResult (Guid.NewGuid (), _archive, new (), _duplicates.Id, stamp, stamp, 8, 8, 8, 8, 1, false, groups, [],
+				 acrossFolders ? new Dictionary<string, string> { [_inbox.Id] = _inbox.Path, [_child.Id] = _child.Path } : null,
+				 acrossFolders ? _inbox.Id : null);
+			if (!automatic)
+				window.DisplayScan (scan);
+			if (!acrossFolders)
+				{
+				Arrange (window);
+				((DataGrid)window.FindName ("ResultsGrid")).SelectedItem = window.Rows.Single (row => row.Message.Id == keeper.Id);
+				((Button)window.FindName ("KeepButton")).RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (window.Rows.Single (row => row.IsKeeper && row.Group.ContentHash == first.ContentHash).Message.Id, Is.EqualTo (keeper.Id));
+				}
+			var moving = (CheckBox)window.FindName ("EnableMovesBox");
+			moving.IsChecked = true;
+			var outcomes = new List<MoveOutcome>
+				{
+				new (first.Id, "new-first", "Moved", null),
+				new (second.Id, "new-second", "Moved", null),
+				new (resolved.Id, "new-resolved", "Moved", null)
+				};
+			if (automatic)
+				outcomes.Add (new (uncertain.Id, null, "NeedsInspection", "Move could not be confirmed."));
+
+			window.RefreshResultsAfterMove (scan, new (Guid.NewGuid (), outcomes, Cancelled: false));
+
+			Assert.That (window.Rows.Select (row => row.Message.Id), Is.EquivalentTo ([later.Id, keeper.Id]));
+			Assert.That (window.Rows.All (row => !row.Selected), Is.True);
+			Assert.That (moving.IsChecked, Is.True);
+			if (!acrossFolders)
+				Assert.That (window.Rows.Single (row => row.IsKeeper).Message.Id, Is.EqualTo (keeper.Id));
+			var suggest = (Button)window.FindName ("SuggestButton");
+			Assert.That (suggest.IsEnabled, Is.True);
+			suggest.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+			ResultRow remaining = window.Rows.Single (row => row.Selected);
+			Assert.That (remaining.Message.Id, Is.EqualTo (later.Id));
+			Assert.That (remaining.DestinationDisplay, Is.EqualTo (_duplicates.Path + @"\Inbox"));
+			Assert.That (((Button)window.FindName ("MoveButton")).IsEnabled, Is.True);
 			}
 		finally
 			{

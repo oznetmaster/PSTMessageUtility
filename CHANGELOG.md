@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.11
+
+- Close the Extended MAPI helper's private session cleanly after move verification to avoid Outlook's data-file shutdown warning.
+- Register the Outlook launcher correctly when the installation path contains spaces.
+- Preserve the source folder path when moving Inbox duplicates after a PST-wide comparison. An Inbox copy moved to Detected Items goes into `Detected Items\Inbox` when hierarchy preservation is enabled.
+- Keep remaining eligible duplicates available after manual moves and **Scan and Move**, including batches. You can select the next batch from the same results.
+
 ## 1.0.10
 
 - Include an otherwise matching copy in **Select suggested copies** and **Scan and Move** when the keeper preserves a recorded forward.

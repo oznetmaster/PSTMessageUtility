@@ -105,10 +105,10 @@ public static class CleanupPlanner
 		}
 
 	public static IReadOnlyDictionary<string, PlannedMove> PreviewInboxMoves (ScanResult scan, PstFolder inbox, PstFolder destination) =>
-		 PreviewInboxMoves (scan, inbox, destination, mirrorFiledFolders: false);
+		 PreviewInboxMoves (scan, inbox, destination, preserveHierarchy: false);
 
 	public static IReadOnlyDictionary<string, PlannedMove> PreviewInboxMoves (ScanResult scan, PstFolder inbox, PstFolder destination,
-		 bool mirrorFiledFolders)
+		 bool preserveHierarchy)
 		{
 		var moves = new Dictionary<string, PlannedMove> (StringComparer.OrdinalIgnoreCase);
 		if (scan.CrossFolderPaths is not { } locations || scan.Cancelled || !inbox.IsInbox || !inbox.CanContainMail ||
@@ -118,6 +118,7 @@ public static class CleanupPlanner
 			return moves;
 			}
 
+		string[]? route = preserveHierarchy ? FolderRouting.RelativeSegments (inbox.Path) : null;
 		foreach (DuplicateGroup group in scan.Groups)
 			{
 			ReviewedMessage[] inboxCopies = [.. group.Messages.Where (m => m.FolderId == inbox.Id && m.State.Complete && m.ContentHash == group.ContentHash)];
@@ -133,7 +134,6 @@ public static class CleanupPlanner
 				{
 				ReviewedMessage[] sameStatus = [.. retained.Where (m => m.StateHash == copy.StateHash)];
 				ReviewedMessage keeper = sameStatus.Length > 0 ? ContentMatching.SuggestKeeper (sameStatus) : preferred;
-				var route = mirrorFiledFolders ? FolderRouting.RelativeSegments (locations[keeper.FolderId]) : null;
 				moves.Add (copy.Id, new (copy, keeper, route));
 				}
 			}
@@ -143,17 +143,17 @@ public static class CleanupPlanner
 
 	public static CleanupPlan CreateInboxMoves (ScanResult scan, PstFolder inbox, PstFolder destination,
 		 IReadOnlyCollection<string> selectedIds, WritePolicy policy) =>
-		 CreateInboxMoves (scan, inbox, destination, selectedIds, policy, mirrorFiledFolders: false);
+		 CreateInboxMoves (scan, inbox, destination, selectedIds, policy, preserveHierarchy: false);
 
 	public static CleanupPlan CreateInboxMoves (ScanResult scan, PstFolder inbox, PstFolder destination,
-		 IReadOnlyCollection<string> selectedIds, WritePolicy policy, bool mirrorFiledFolders)
+		 IReadOnlyCollection<string> selectedIds, WritePolicy policy, bool preserveHierarchy)
 		{
 		ValidateSelection (scan, destination, selectedIds, policy);
-		IReadOnlyDictionary<string, PlannedMove> eligible = PreviewInboxMoves (scan, inbox, destination, mirrorFiledFolders);
+		IReadOnlyDictionary<string, PlannedMove> eligible = PreviewInboxMoves (scan, inbox, destination, preserveHierarchy);
 		return selectedIds.Any (id => !eligible.ContainsKey (id))
 			? throw new InvalidOperationException ("Select only Inbox copies with a verified match outside the Inbox and the destination subtree.")
 			: new (Guid.NewGuid (), scan.Id, scan.Store, destination, scan.Options, selectedIds.Select (id => eligible[id]).ToArray (),
-			 PreserveHierarchy: mirrorFiledFolders, InboxFolderId: inbox.Id);
+			 PreserveHierarchy: preserveHierarchy, InboxFolderId: inbox.Id);
 		}
 
 	private static void ValidateSelection (ScanResult scan, PstFolder destination, IReadOnlyCollection<string> selectedIds, WritePolicy policy)
@@ -204,11 +204,12 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 			throw new InvalidOperationException ("Destination is not a mail folder in the same PST.");
 		if (destination.Id != plan.Destination.Id || !destination.Path.Equals (plan.Destination.Path, StringComparison.OrdinalIgnoreCase))
 			throw new InvalidOperationException ("The destination folder changed. Reconnect to Outlook and choose the destination again.");
+		PstFolder? inbox = null;
 		if (plan.InboxFolderId is { } inboxId)
 			{
 			if (!inboxId.Equals (mover.GetInboxId (actualStore.StoreId), StringComparison.OrdinalIgnoreCase))
 				throw new InvalidOperationException ("The selected store's Inbox changed. Scan again before moving.");
-			PstFolder inbox = mover.GetFolder (actualStore.StoreId, inboxId);
+			inbox = mover.GetFolder (actualStore.StoreId, inboxId);
 			if (inbox.StoreId != actualStore.StoreId || inbox.Id != inboxId || !inbox.CanContainMail ||
 				 FolderRouting.IsAtOrBelow (inbox.Path, destination.Path))
 				{
@@ -233,9 +234,11 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 				throw new InvalidOperationException ("Move plan does not retain a matching copy in the required folder.");
 				}
 
-			if (plan.InboxFolderId is not null)
+			if (inbox is not null)
 				{
 				VerifyInboxRetention (move, plan, destination);
+				if (plan.PreserveHierarchy)
+					VerifyInboxRoute (inbox, move);
 				}
 			else if (checkedSourceFolders.Add (move.Message.FolderId))
 				{
@@ -303,6 +306,8 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 						}
 
 					VerifyInboxRetention (move, plan, currentDestination);
+					if (plan.PreserveHierarchy)
+						VerifyInboxRoute (mover.GetFolder (actualStore.StoreId, move.Message.FolderId), move);
 					}
 				}
 			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -414,6 +419,8 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 					throw new InvalidOperationException ("The source or destination folder changed. Scan again before moving.");
 					}
 
+				if (plan.InboxFolderId is not null && plan.PreserveHierarchy)
+					VerifyInboxRoute (source, batch[0]);
 				var checkedKeepers = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
 				foreach (PlannedMove? move in batch)
 					{
@@ -521,11 +528,13 @@ public sealed class MoveCoordinator (IMessageMover mover, WritePolicy policy, IM
 			{
 			throw new InvalidOperationException ("The retained copy must be outside the selected destination and its subfolders.");
 			}
+		}
 
-		if (plan.PreserveHierarchy && !FolderRouting.RelativeSegments (folder.Path)
-			 .SequenceEqual (move.DestinationSubfolders ?? [], StringComparer.OrdinalIgnoreCase))
+	private static void VerifyInboxRoute (PstFolder inbox, PlannedMove move)
+		{
+		if (!FolderRouting.RelativeSegments (inbox.Path).SequenceEqual (move.DestinationSubfolders ?? [], StringComparer.OrdinalIgnoreCase))
 			{
-			throw new InvalidOperationException ("The filed copy's folder path changed. Scan again before moving.");
+			throw new InvalidOperationException ("The Inbox folder path changed. Scan again before moving.");
 			}
 		}
 

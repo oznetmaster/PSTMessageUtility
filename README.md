@@ -36,9 +36,10 @@ For a preview with sample data, run `.\PSTMessageUtility.exe --demo` from the ex
 - **Scan folder** finds duplicates within the selected folder. With **Include subfolders**, it compares each folder independently.
 - **Compare across PST** also finds matches in different folders. Choose **Select Inbox copies** to select Inbox copies with a verified match in another eligible folder.
 - Review each group's keeper, source folder, flags, categories and last recorded action. Export an expandable **HTML report** for review or **JSON** for diagnostics.
-- To clean up, choose a destination in the same PST, review the proposed paths, select copies and enable moving for this session. The utility rechecks selected copies and their keepers. With folder mirroring enabled, moves are organized into corresponding folders under the destination.
+- To clean up, choose a destination in the same PST, review the proposed paths, select copies and enable moving for this session. The utility rechecks selected copies and their keepers. With folder mirroring enabled, each moved copy follows its source path beneath the destination. For example, an Inbox copy moved to Detected Items goes into `Detected Items\Inbox`.
 
 - The progress bar counts candidates across included folders, then advances as each candidate is checked.
+- After moving duplicates, select another batch from the remaining results.
 - For one-step cleanup, choose a destination, enable moving for the session, and select **Move suggested copies after scanning**. The default **Full recheck** rereads each pair before moving. Optional **Fast recheck** checks both messages' folder locations and can miss edits made in place after the scan.
 - **Undo from journal** is available when moving is enabled and a confirmed move for the selected PST can still be restored, including from an earlier session. Use it to preview confirmed moves and restore selected messages to their original folders. Filter by original or destination folder to restore a set of messages.
 

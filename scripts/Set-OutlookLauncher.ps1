@@ -33,7 +33,8 @@ if (!$Uninstall) {
         Class = $className
         Assembly = $assembly.FullName
         RuntimeVersion = 'v4.0.30319'
-        CodeBase = [uri]::new($dll).AbsoluteUri
+        # Match RegAsm's file URI so .NET Framework can load launchers from paths with spaces.
+        CodeBase = [uri]::new($dll).ToString()
     }
 }
 

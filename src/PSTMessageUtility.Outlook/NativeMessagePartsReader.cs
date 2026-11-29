@@ -148,20 +148,22 @@ internal sealed class NativeMessagePartsReader (string helper, string profile, s
 		_process = null;
 		if (process is null)
 			return;
+
+		using (process)
+			Shutdown (process);
+		}
+
+	internal static void Shutdown (Process process, int millisecondsTimeout = 10_000)
+		{
 		try
 			{
-			// Closing the pipe lets the private helper release its MAPI session normally.
+			// EOF lets the helper release the PST, log off and uninitialize MAPI.
 			if (!process.HasExited)
 				process.StandardInput.Close ();
-			if (!process.WaitForExit (250))
-				process.Kill ();
 			}
-		catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
-			{
-			}
-		finally
-			{
-			process.Dispose ();
-			}
+		catch (IOException) { }
+
+		if (!process.WaitForExit (millisecondsTimeout))
+			throw new TimeoutException ("The MAPI reader is still closing the PST. Wait for it to finish before starting another operation.");
 		}
 	}

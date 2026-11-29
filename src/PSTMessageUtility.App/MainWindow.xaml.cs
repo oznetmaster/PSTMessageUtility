@@ -332,7 +332,9 @@ public partial class MainWindow : Window
 			string recheck = fastRecheck
 				 ? "Fast recheck uses the scan's content and status. Before moving, it checks only that both messages are still in their expected folders. Edits made in place after the scan can go undetected."
 				 : "Full recheck reads both messages again before moving.";
-			string confirmation = $"Scan {scope} and move {selection} to:\n{target.Path}\n\n" +
+			string targetPath = acrossFolders && preserve && Inbox is { } inbox
+				 ? FolderRouting.Preview (target, FolderRouting.RelativeSegments (inbox.Path)) : target.Path;
+			string confirmation = $"Scan {scope} and move {selection} to:\n{targetPath}\n\n" +
 				 $"The scan selects copies with matching status or a reply or forward preserved on the keeper.\n\n{recheck}\n\nAn undo journal will be saved. Continue?";
 			if (MessageBox.Show (this, confirmation, "Confirm scan and move", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
@@ -369,7 +371,7 @@ public partial class MainWindow : Window
 			});
 			showProgress = false;
 			if (move is not null)
-				DisplayMoveResult (move, selected, journalPath!);
+				DisplayMoveResult (scan, move, selected, journalPath!);
 			else
 				{
 				DisplayScan (scan);
@@ -493,8 +495,6 @@ public partial class MainWindow : Window
 		bool across = _scan?.IsCrossFolder == true;
 		MatchScopeColumn.Visibility = across ? Visibility.Visible : Visibility.Collapsed;
 		RoleColumn.Visibility = across ? Visibility.Collapsed : Visibility.Visible;
-		PreserveFoldersBox.Content = across ? "Mirror filed matches’ folders below this destination"
-			 : "Preserve original folder hierarchy below this destination";
 		MoveColumn.Visibility = DestinationColumn.Visibility = !across || Rows.Any (r => r.InboxMove is not null) ? Visibility.Visible : Visibility.Collapsed;
 		SuggestButton.Content = across ? "Select Inbox copies" : "Select suggested copies";
 		SuggestButton.ToolTip = across ? null : "Selects copies with matching status and copies whose only difference is a reply or forward preserved on the keeper.";
@@ -582,7 +582,7 @@ public partial class MainWindow : Window
 
 	private async void Move_Click (object sender, RoutedEventArgs e)
 		{
-		if (_busy || _scan is null || Destination is not { } destination || _demo)
+		if (_busy || _scan is not { } scan || Destination is not { } destination || _demo)
 			return;
 		string? pendingJournalPath = null;
 		bool showProgress = false;
@@ -590,19 +590,19 @@ public partial class MainWindow : Window
 			{
 			WritePolicy policy = _safety.Policy (EnableMovesBox.IsChecked == true);
 			var selectedIds = Rows.Where (r => r.Selected).Select (r => r.Message.Id).ToArray ();
-			CleanupPlan plan = _scan.IsCrossFolder
-				 ? CleanupPlanner.CreateInboxMoves (_scan, Inbox ?? throw new InvalidOperationException ("No eligible Inbox was found in this PST."), destination,
-					  selectedIds, policy, mirrorFiledFolders: PreserveFoldersBox.IsChecked == true)
-				 : CleanupPlanner.Create (_scan, destination, selectedIds, policy, PreserveFoldersBox.IsChecked == true);
-			int review = _scan.IsCrossFolder ? plan.Moves.Count (move => move.Message.StateHash != move.Keeper.StateHash)
+			CleanupPlan plan = scan.IsCrossFolder
+				 ? CleanupPlanner.CreateInboxMoves (scan, Inbox ?? throw new InvalidOperationException ("No eligible Inbox was found in this PST."), destination,
+					  selectedIds, policy, preserveHierarchy: PreserveFoldersBox.IsChecked == true)
+				 : CleanupPlanner.Create (scan, destination, selectedIds, policy, PreserveFoldersBox.IsChecked == true);
+			int review = scan.IsCrossFolder ? plan.Moves.Count (move => move.Message.StateHash != move.Keeper.StateHash)
 				 : Rows.Count (r => r.Selected && r.Group.HasStatusDifferences);
 			var targetPaths = plan.Moves.Select (m => FolderRouting.Preview (destination, m.DestinationSubfolders ?? [])).Distinct ().ToArray ();
 			string targets = string.Join ("\n", targetPaths.Take (12)) + (targetPaths.Length > 12 ? $"\n... and {targetPaths.Length - 12} more target folders" : "");
 			string retention = plan.InboxFolderId is not null ? "Each moved message has a matching copy that stays in another folder."
 				 : "At least one copy will remain in every original folder.";
 			string copies = plan.InboxFolderId is not null ? "Inbox copies" : "messages";
-			string routing = plan.InboxFolderId is null ? "Original folder hierarchy is preserved." : "Destination folders mirror the filed matches.";
-			string question = $"Move {plan.Moves.Count:N0} selected {copies} to:\n{targets}\n\n{(plan.PreserveHierarchy ? $"{routing} Missing target folders will be created.\n\n" : "")}{(review > 0 ? $"{review} selected messages have status differences to review, including flags, categories or last actions.\n\n" : "")}{retention} A recovery journal will record the moves. Continue?";
+			string routing = plan.PreserveHierarchy ? "Source folder hierarchy is preserved. Missing target folders will be created.\n\n" : "";
+			string question = $"Move {plan.Moves.Count:N0} selected {copies} to:\n{targets}\n\n{routing}{(review > 0 ? $"{review} selected messages have status differences to review, including flags, categories or last actions.\n\n" : "")}{retention} A recovery journal will record the moves. Continue?";
 			if (MessageBox.Show (this, question, "Confirm selected moves", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 			SetBusy (true, showScanProgress: false);
@@ -625,13 +625,14 @@ public partial class MainWindow : Window
 				return outlook.MoveDuplicates (plan, new JsonLineMoveJournal (journalPath), progress, token);
 			});
 			showProgress = false;
-			DisplayMoveResult (result, plan.Moves.Count, journalPath);
+			DisplayMoveResult (scan, result, plan.Moves.Count, journalPath);
 			}
 		catch (Exception ex)
 			{
 			showProgress = false;
 			MoveProgressPanel.Visibility = Visibility.Collapsed;
-			InvalidateScan ();
+			if (pendingJournalPath is not null)
+				InvalidateScan ();
 			ShowError (pendingJournalPath is null ? ex : new InvalidOperationException (ex.Message + "\nInspect the move journal before retrying if it was created:\n" + pendingJournalPath));
 			}
 		finally
@@ -646,12 +647,43 @@ public partial class MainWindow : Window
 	private string NewMoveJournalPath (Guid operationId) =>
 		 Path.Combine (_workspace, "journals", $"moves-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{operationId:N}.jsonl");
 
-	private void DisplayMoveResult (CleanupResult result, int selected, string journalPath)
+	internal void RefreshResultsAfterMove (ScanResult scan, CleanupResult result)
+		{
+		var unavailable = result.Outcomes.Where (o => o.Status is "Moved" or "NeedsInspection")
+			 .Select (o => o.OriginalId).ToHashSet (StringComparer.OrdinalIgnoreCase);
+		var reviewedKeepers = Rows.Where (row => row.IsKeeper).Select (row => row.Message.Id).ToHashSet (StringComparer.Ordinal);
+		var groups = new List<DuplicateGroup> (scan.Groups.Count);
+		foreach (DuplicateGroup group in scan.Groups)
+			{
+			ReviewedMessage[] remaining = [.. group.Messages.Where (m => !unavailable.Contains (m.Id))];
+			if (remaining.Length < 2 || (scan.IsCrossFolder &&
+				 !remaining.Any (m => m.FolderId == scan.InboxFolderId || m.FolderId != remaining[0].FolderId)))
+				continue;
+
+			ReviewedMessage keeper = remaining.FirstOrDefault (m => reviewedKeepers.Contains (m.Id))
+				 ?? remaining.FirstOrDefault (m => m.Id == group.SuggestedKeeperId) ?? ContentMatching.SuggestKeeper (remaining);
+			groups.Add (group with
+				{
+				Messages = remaining,
+				SuggestedKeeperId = keeper.Id,
+				FolderId = keeper.FolderId,
+				FolderPath = scan.CrossFolderPaths?.GetValueOrDefault (keeper.FolderId, group.FolderPath) ?? group.FolderPath
+				});
+			}
+
+		_scan = scan with { Groups = groups };
+		RefreshRows (_scan);
+		}
+
+	private void DisplayMoveResult (ScanResult scan, CleanupResult result, int selected, string journalPath)
 		{
 		MoveProgressPanel.Visibility = Visibility.Collapsed;
-		InvalidateScan ();
+		RefreshResultsAfterMove (scan, result);
 		string outcome = result.Cancelled ? "cancelled" : result.Moved == selected && result.StopReason is null ? "finished" : "stopped";
-		StatusText.Text = $"{result.Moved:N0} of {selected:N0} moved · {outcome} · scan again before further cleanup";
+		string remaining = Rows.Count > 0 ? "remaining results shown" : "no duplicate groups remain in these results";
+		if (result.Outcomes.Any (o => o.Status == "NeedsInspection"))
+			remaining += " · inspect the journal for unconfirmed moves";
+		StatusText.Text = $"{result.Moved:N0} of {selected:N0} moved · {outcome} · {remaining}";
 		IEnumerable<string?> errors = result.Outcomes.Where (o => o.Status != "Moved").Select (o => o.Error).Prepend (result.StopReason)
 			 .Where (error => !string.IsNullOrWhiteSpace (error)).Distinct ();
 		_ = MessageBox.Show (this, $"Confirmed moves: {result.Moved:N0} of {selected:N0}\nJournal: {journalPath}\n{string.Join ("\n", errors)}", "Move results", MessageBoxButton.OK, MessageBoxImage.Information);

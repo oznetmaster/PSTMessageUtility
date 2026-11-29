@@ -32,8 +32,17 @@ internal sealed class SelectedMessageMover : ISelectedMessageMover
 		_errors = _process.StandardError.ReadToEndAsync ();
 		try
 			{
-			if (_process.StandardOutput.ReadLine () != "READY")
-				throw new InvalidOperationException (_process.HasExited ? _errors.GetAwaiter ().GetResult ().Trim () : "The MAPI helper did not open the selected PST.");
+			string? reply = _process.StandardOutput.ReadLine ();
+			if (reply == "READY")
+				return;
+			if (reply is null)
+				{
+				_process.WaitForExit ();
+				string error = _errors.GetAwaiter ().GetResult ().Trim ();
+				string detail = error.Length == 0 ? "" : " " + error;
+				throw new InvalidOperationException ($"The MAPI move helper could not open the selected PST (exit code 0x{_process.ExitCode:X8}).{detail}");
+				}
+			throw new InvalidOperationException ("The MAPI move helper returned an invalid response while opening the selected PST.");
 			}
 		catch
 			{

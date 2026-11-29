@@ -1,6 +1,7 @@
 // Copyright © 2026 Neil Colvin.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Text;
 
 using NUnit.Framework;
@@ -13,6 +14,55 @@ namespace PSTMessageUtility.Tests;
 [TestFixture]
 public sealed class NativeMessagePartsReaderTests
 	{
+	[Test]
+	public void ReaderShutdownLetsHelperFinishAfterInputCloses ()
+		{
+		using Process helper = StartDelayedShutdownHelper ();
+
+		NativeMessagePartsReader.Shutdown (helper);
+
+		Assert.That (helper.ExitCode, Is.Zero);
+		Assert.That (helper.StandardOutput.ReadLine (), Is.EqualTo ("closed"));
+		}
+
+	[Test]
+	public void ShutdownTimeoutLeavesHelperRunningToCleanUp ()
+		{
+		using Process helper = StartDelayedShutdownHelper ();
+
+		Assert.That (() => NativeMessagePartsReader.Shutdown (helper, 0), Throws.TypeOf<TimeoutException> ());
+
+		Assert.That (helper.WaitForExit (10_000), Is.True);
+		Assert.That (helper.ExitCode, Is.Zero);
+		Assert.That (helper.StandardOutput.ReadLine (), Is.EqualTo ("closed"));
+		}
+
+	private static Process StartDelayedShutdownHelper ()
+		{
+		var start = new ProcessStartInfo ("powershell.exe")
+			{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+			RedirectStandardInput = true,
+			RedirectStandardOutput = true
+			};
+		foreach (string argument in new[] { "-NoProfile", "-NonInteractive", "-Command",
+			 "[Console]::WriteLine('ready'); [void][Console]::In.ReadToEnd(); Start-Sleep -Milliseconds 750; [Console]::WriteLine('closed')" })
+			start.ArgumentList.Add (argument);
+		Process helper = Process.Start (start) ?? throw new InvalidOperationException ("Could not start the test helper.");
+		try
+			{
+			Assert.That (helper.StandardOutput.ReadLineAsync ().WaitAsync (TimeSpan.FromSeconds (10)).GetAwaiter ().GetResult (),
+				 Is.EqualTo ("ready"));
+			return helper;
+			}
+		catch
+			{
+			helper.Dispose ();
+			throw;
+			}
+		}
+
 	[Test]
 	public void ParsesUnicodeRecipientsAndAttachmentDigest ()
 		{

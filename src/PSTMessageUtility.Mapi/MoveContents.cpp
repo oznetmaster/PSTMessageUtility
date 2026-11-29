@@ -40,6 +40,17 @@ struct MapiLifetime
     ~MapiLifetime() { MAPIUninitialize(); }
 };
 
+struct PrivateMapiSession
+{
+    ComPtr<IMAPISession> handle;
+
+    ~PrivateMapiSession()
+    {
+        if (handle)
+            handle->Logoff(0, 0, 0);
+    }
+};
+
 static Bytes Decode(const std::wstring& value)
 {
     if (value.empty() || value.size() % 2 || value.size() > 4096 ||
@@ -262,11 +273,11 @@ int wmain(int argc, wchar_t** argv)
         if (!*argv[2]) throw std::runtime_error("An Outlook profile is required.");
         auto storeId = Decode(argv[3]);
         MapiLifetime mapi;
-        ComPtr<IMAPISession> session;
+        PrivateMapiSession session;
         RequireOk(MAPILogonEx(0, argv[2], nullptr, MAPI_EXTENDED | MAPI_UNICODE | MAPI_NEW_SESSION | MAPI_NO_MAIL,
-            session.GetAddressOf()), "MAPILogonEx");
+            session.handle.GetAddressOf()), "MAPILogonEx");
         ComPtr<IMsgStore> store;
-        RequireOk(session->OpenMsgStore(0, static_cast<ULONG>(storeId.size()), EntryId(storeId), nullptr,
+        RequireOk(session.handle->OpenMsgStore(0, static_cast<ULONG>(storeId.size()), EntryId(storeId), nullptr,
             MDB_NO_DIALOG | (read ? MDB_NO_MAIL : preview || emptyPreview ? 0 : MDB_WRITE), store.GetAddressOf()), "OpenMsgStore");
         if (read) return scan::Run(store.Get());
         if (selected) return RunSelected(store.Get(), selectedLocations);
